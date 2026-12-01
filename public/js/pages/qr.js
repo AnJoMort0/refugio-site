@@ -136,7 +136,7 @@ function renderStaySummary() {
   if (!root) return;
 
   if (!stayContext.personalised || !stayContext.stay) {
-    root.innerHTML = `<h1 id="qr-welcome-title">${escapeHtml(t('hero.genericTitle'))}</h1><p class="qr-lead">${escapeHtml(t('hero.genericText'))}</p>`;
+    root.innerHTML = `<h1 id="qr-welcome-title" tabindex="-1">${escapeHtml(t('hero.genericTitle'))}</h1><p class="qr-lead">${escapeHtml(t('hero.genericText'))}</p>`;
     const checkout = document.querySelector('[data-qr-checkout-time]');
     if (checkout) checkout.textContent = '—';
     return;
@@ -151,7 +151,7 @@ function renderStaySummary() {
     : '';
 
   root.innerHTML = `
-    <h1 id="qr-welcome-title">${escapeHtml(formatTemplate(t('hero.personalisedTitle'), { name: firstName(stay.guestName) }))}</h1>
+    <h1 id="qr-welcome-title" tabindex="-1">${escapeHtml(formatTemplate(t('hero.personalisedTitle'), { name: firstName(stay.guestName) }))}</h1>
     <p class="qr-lead">${escapeHtml(t('hero.personalisedText'))}</p>
     <div class="qr-stay-facts">
       <a class="qr-stay-fact" href="#casa"><span>${escapeHtml(t('hero.stayLabel'))}</span><strong class="qr-stay-date-range">${escapeHtml(formatDate(stay.checkIn))}${lucideIcon('arrowRight')}${escapeHtml(formatDate(stay.checkOut))}</strong></a>
@@ -170,12 +170,15 @@ function renderHosts() {
   if (!root) return;
   const guestName = stayContext.stay?.guestName || t('hosts.genericGuestName');
   const message = formatTemplate(t('hosts.whatsappMessage'), { guestName });
+  const hosts = SITE_CONFIG.hosts.filter((host) => host.phone || host.whatsapp);
+  const section = root.closest('section');
+  if (section) section.hidden = hosts.length === 0;
+  document.querySelectorAll('a[href="#contactos"]').forEach((link) => { link.hidden = hosts.length === 0; });
 
-  root.innerHTML = SITE_CONFIG.hosts.map((host) => `
+  root.innerHTML = hosts.map((host) => `
     <article class="qr-host-card">
       <div class="qr-host-heading">
         <div><strong>${escapeHtml(host.name)}</strong><small>${escapeHtml(t(`hosts.roles.${host.roleKey}`))}</small></div>
-        <span class="qr-status-chip">${escapeHtml(host.phone || host.whatsapp ? t('hosts.configured') : t('hosts.placeholder'))}</span>
       </div>
       <div class="qr-language-row">${host.languages.map((language) => `<span class="qr-language-chip">${escapeHtml(language)}</span>`).join('')}</div>
       <div class="qr-host-actions">
@@ -212,16 +215,19 @@ function renderWifi() {
   const wifi = SITE_CONFIG.wifi;
   const hasNetwork = Boolean(wifi.ssid);
   const hasPassword = Boolean(wifi.password);
+  root.closest('section').hidden = !hasNetwork;
+  document.querySelectorAll('a[href="#wifi"]').forEach((link) => { link.hidden = !hasNetwork; });
+  if (!hasNetwork) { root.replaceChildren(); return; }
   root.innerHTML = `
     <div class="qr-wifi-fields">
       <div class="qr-wifi-field">
-        <div><span>${escapeHtml(t('wifi.network'))}</span><strong>${escapeHtml(wifi.ssid || t('wifi.toConfigure'))}</strong></div>
+        <div><span>${escapeHtml(t('wifi.network'))}</span><strong>${escapeHtml(wifi.ssid)}</strong></div>
         <button class="qr-mini-button${hasNetwork ? '' : ' is-disabled'}" type="button"${hasNetwork ? ` data-copy-value="${escapeHtml(wifi.ssid)}"` : ' disabled'}>${lucideIcon('copy')}<span>${escapeHtml(t('actions.copy'))}</span></button>
       </div>
-      <div class="qr-wifi-field">
-        <div><span>${escapeHtml(t('wifi.password'))}</span><strong>${escapeHtml(wifi.password || t('wifi.toConfigure'))}</strong></div>
+      ${hasPassword ? `<div class="qr-wifi-field">
+        <div><span>${escapeHtml(t('wifi.password'))}</span><strong>${escapeHtml(wifi.password)}</strong></div>
         <button class="qr-mini-button${hasPassword ? '' : ' is-disabled'}" type="button"${hasPassword ? ` data-copy-value="${escapeHtml(wifi.password)}"` : ' disabled'}>${lucideIcon('copy')}<span>${escapeHtml(t('actions.copy'))}</span></button>
-      </div>
+      </div>` : ''}
     </div>
   `;
 }

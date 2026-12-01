@@ -23,40 +23,40 @@ function icon(name) {
 function buildHeader(activePage) {
   const navLinks = NAV_ITEMS.map(({ key, href, labelKey }) => {
     const isActive = activePage === key ? ' class="is-active"' : '';
-    return `<a${isActive} href="${href}" data-i18n="${labelKey}"></a>`;
+    return `<a${isActive}${activePage === key ? ' aria-current="page"' : ''} href="${href}" data-i18n="${labelKey}"></a>`;
   }).join('');
 
   return `
+    <a class="skip-link" href="#main-content" data-i18n="accessibility.skipToContent"></a>
     <header class="site-header">
       <div class="container header-inner">
         <a class="brand" href="./index.html" data-i18n="brand.name"></a>
 
         <div class="header-actions">
-          <a class="header-contact" href="./contacto.html">
+          <a class="header-contact" href="./contacto.html" aria-label="" data-i18n-attr='{"aria-label":"nav.contact"}'>
             <span class="header-contact-icon" aria-hidden="true">${icon('mail')}</span>
             <span class="header-contact-label" data-i18n="nav.contact"></span>
           </a>
 
-          <label class="sr-only" for="language-menu-button" data-i18n="languageSwitcher.label"></label>
           <div class="language-menu" data-language-menu>
             <button
               id="language-menu-button"
               class="language-menu-button"
               type="button"
               aria-label=""
-              aria-haspopup="listbox"
               aria-expanded="false"
+              aria-controls="language-options"
               data-i18n-attr='{"aria-label":"languageSwitcher.label"}'
             >
               <span class="language-menu-current"></span>
               <span class="language-menu-current-code" aria-hidden="true"></span>
               <span class="language-menu-caret" aria-hidden="true">${icon('chevronDown')}</span>
             </button>
-            <div class="language-menu-popover" role="listbox" aria-label="" data-i18n-attr='{"aria-label":"languageSwitcher.label"}'>
-              <button class="language-menu-option" type="button" data-language-option="pt" data-i18n="languageNames.pt"></button>
-              <button class="language-menu-option" type="button" data-language-option="en" data-i18n="languageNames.en"></button>
-              <button class="language-menu-option" type="button" data-language-option="fr" data-i18n="languageNames.fr"></button>
-              <button class="language-menu-option" type="button" data-language-option="es" data-i18n="languageNames.es"></button>
+            <div id="language-options" class="language-menu-popover" role="group" aria-label="" data-i18n-attr='{"aria-label":"languageSwitcher.label"}' hidden>
+              <button class="language-menu-option" type="button" lang="pt" data-language-option="pt" data-i18n="languageNames.pt"></button>
+              <button class="language-menu-option" type="button" lang="en" data-language-option="en" data-i18n="languageNames.en"></button>
+              <button class="language-menu-option" type="button" lang="fr" data-language-option="fr" data-i18n="languageNames.fr"></button>
+              <button class="language-menu-option" type="button" lang="es" data-language-option="es" data-i18n="languageNames.es"></button>
             </div>
           </div>
 
@@ -100,10 +100,11 @@ function buildFooter() {
         <div class="footer-links" aria-labelledby="footer-follow-title">
           <p class="footer-heading" id="footer-follow-title" data-i18n="footer.followTitle"></p>
           <div class="footer-social-links">
-            <a href="${SITE_CONFIG.social.facebook}" data-site-link="facebook" target="_blank" rel="noopener"><span data-i18n="footer.facebook"></span>${icon('external')}</a>
-            <a href="${SITE_CONFIG.social.instagram}" data-site-link="instagram" target="_blank" rel="noopener"><span data-i18n="footer.instagram"></span>${icon('external')}</a>
+            ${SITE_CONFIG.social.facebook ? `<a href="${SITE_CONFIG.social.facebook}" data-site-link="facebook" target="_blank" rel="noopener"><span data-i18n="footer.facebook"></span>${icon('external')}</a>` : ''}
+            ${SITE_CONFIG.social.instagram ? `<a href="${SITE_CONFIG.social.instagram}" data-site-link="instagram" target="_blank" rel="noopener"><span data-i18n="footer.instagram"></span>${icon('external')}</a>` : ''}
           </div>
           <a href="${SITE_CONFIG.property.reviewUrl}" data-site-link="review" target="_blank" rel="noopener"><span data-i18n="footer.googleReview"></span>${icon('external')}</a>
+          <a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener" data-i18n="footer.complaints"></a>
         </div>
         <div class="footer-meta">
           <p data-i18n="footer.copyright"></p>
@@ -135,21 +136,36 @@ function buildStickyActions(activePage) {
   `;
 }
 
+export function buildSiteShell(activePage) {
+  const shell = { header: buildHeader(activePage), footer: buildFooter(), sticky: buildStickyActions(activePage) };
+  // A missing page can be served at any nesting depth.
+  return activePage === 'not-found'
+    ? Object.fromEntries(Object.entries(shell).map(([key, html]) => [key, html.replaceAll('href="./', 'href="/').replaceAll('src="./', 'src="/')]))
+    : shell;
+}
+
 export function renderSiteShell() {
   const activePage = document.body.dataset.page || '';
+  const shell = buildSiteShell(activePage);
   const headerTarget = document.querySelector('[data-site-header]');
   const footerTarget = document.querySelector('[data-site-footer]');
   const stickyTarget = document.querySelector('[data-sticky-booking]');
+  const contentTarget = document.querySelector('main h1') || document.querySelector('main');
+  if (contentTarget) {
+    contentTarget.id ||= 'main-content';
+    contentTarget.tabIndex = -1;
+    document.querySelector('.skip-link')?.setAttribute('href', `#${contentTarget.id}`);
+  }
 
   if (headerTarget) {
-    headerTarget.outerHTML = buildHeader(activePage);
+    headerTarget.outerHTML = shell.header;
   }
 
   if (footerTarget) {
-    footerTarget.outerHTML = buildFooter();
+    footerTarget.outerHTML = shell.footer;
   }
 
   if (stickyTarget) {
-    stickyTarget.outerHTML = buildStickyActions(activePage);
+    stickyTarget.outerHTML = shell.sticky;
   }
 }

@@ -20,20 +20,21 @@
   <div data-site-header></div>
 
   <main class="qr-main" data-qr-page>
+    <p class="container page-error" data-page-status data-i18n="requestErrors.load" role="alert" hidden></p>
     <section class="qr-welcome" id="inicio" aria-labelledby="qr-welcome-title">
       <div class="container qr-container">
         <p class="eyebrow" data-i18n="guestStay.hero.eyebrow"></p>
         <div data-qr-stay-summary>
-          <h1 id="qr-welcome-title" data-i18n="guestStay.hero.genericTitle"></h1>
+          <h1 tabindex="-1" id="qr-welcome-title" data-i18n="guestStay.hero.genericTitle"></h1>
           <p class="qr-lead" data-i18n="guestStay.hero.genericText"></p>
         </div>
 
         <div class="qr-quick-grid" aria-label="" data-i18n-attr='{"aria-label":"guestStay.quick.label"}'>
-          <a class="qr-quick-action" href="#wifi">
+          <a hidden class="qr-quick-action" href="#wifi">
             <span class="qr-action-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" x2="12.01" y1="20" y2="20"></line></svg></span>
             <span data-i18n="guestStay.quick.wifi"></span>
           </a>
-          <a class="qr-quick-action" href="#contactos">
+          <a hidden class="qr-quick-action" href="#contactos">
             <span class="qr-action-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.11 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.32 1.78.59 2.63a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6"></path></svg></span>
             <span data-i18n="guestStay.quick.host"></span>
           </a>
@@ -81,7 +82,7 @@
       </div>
     </section>
 
-    <section class="qr-section" id="contactos" aria-labelledby="qr-hosts-title">
+    <section hidden class="qr-section" id="contactos" aria-labelledby="qr-hosts-title">
       <div class="container qr-container">
         <div class="qr-section-heading">
           <p class="eyebrow" data-i18n="guestStay.hosts.eyebrow"></p>
@@ -92,7 +93,7 @@
       </div>
     </section>
 
-    <section class="qr-section qr-alt" id="wifi" aria-labelledby="qr-wifi-title">
+    <section hidden class="qr-section qr-alt" id="wifi" aria-labelledby="qr-wifi-title">
       <div class="container qr-container">
         <div class="qr-section-heading"><p class="eyebrow" data-i18n="guestStay.wifi.eyebrow"></p><h2 id="qr-wifi-title" data-i18n="guestStay.wifi.title"></h2></div>
         <div class="qr-wifi-card card" data-qr-wifi></div>
@@ -169,7 +170,7 @@
   <nav class="qr-bottom-nav" aria-label="" data-i18n-attr='{"aria-label":"guestStay.bottomNav.label"}'>
     <a href="#inicio"><span class="qr-bottom-nav-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7"></path><path d="M5 10v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10"></path><path d="M9 22V12h6v10"></path></svg></span><small data-i18n="guestStay.bottomNav.home"></small></a>
     <a href="#emergencia"><span class="qr-bottom-nav-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg></span><small data-i18n="guestStay.bottomNav.help"></small></a>
-    <a href="#wifi"><span class="qr-bottom-nav-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" x2="12.01" y1="20" y2="20"></line></svg></span><small data-i18n="guestStay.bottomNav.wifi"></small></a>
+    <a hidden href="#wifi"><span class="qr-bottom-nav-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" x2="12.01" y1="20" y2="20"></line></svg></span><small data-i18n="guestStay.bottomNav.wifi"></small></a>
     <a href="#perto"><span class="qr-bottom-nav-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg></span><small data-i18n="guestStay.bottomNav.nearby"></small></a>
     <a href="#guia"><span class="qr-bottom-nav-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18 3 21V6l6-3 6 3 6-3v15l-6 3-6-3Z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg></span><small data-i18n="guestStay.bottomNav.guide"></small></a>
   </nav>

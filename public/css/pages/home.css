@@ -2,6 +2,11 @@
   background: rgba(27, 31, 27, 0.6);
 }
 
+.hero :focus-visible,
+.booking-card :focus-visible {
+  outline-color: var(--color-soft-ivory);
+}
+
 .hero-content h1 {
   max-width: 48rem;
   font-size: 5.1rem;
@@ -184,7 +189,7 @@
 }
 
 .booking-card .eyebrow {
-  color: var(--color-sunset-gold);
+  color: #f1c878;
 }
 
 .booking-card p {

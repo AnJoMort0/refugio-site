@@ -75,7 +75,7 @@ export function initAdminPwa(listener) {
 
   if (!('serviceWorker' in navigator)) return;
 
-  window.addEventListener('load', async () => {
+  const registerServiceWorker = async () => {
     try {
       watchRegistration(await navigator.serviceWorker.register('./admin-sw.js', {
         scope: './',
@@ -84,7 +84,9 @@ export function initAdminPwa(listener) {
     } catch (error) {
       console.warn('Admin PWA registration failed.', error);
     }
-  }, { once: true });
+  };
+  if (document.readyState === 'complete') registerServiceWorker();
+  else window.addEventListener('load', registerServiceWorker, { once: true });
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!updateRequested || reloadingForUpdate) return;

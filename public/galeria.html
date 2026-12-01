@@ -17,15 +17,18 @@
   <link rel="stylesheet" href="./css/components.css" />
   <link rel="stylesheet" href="./css/mobile.css" />
   <link rel="stylesheet" href="./css/pages/galeria.css" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
 </head>
 <body data-page="gallery">
   <div data-site-header></div>
 
   <main class="gallery-page">
+    <p class="container page-error" data-page-status data-i18n="requestErrors.load" role="alert" hidden></p>
     <section class="section gallery-page-intro">
       <div class="container content-column">
         <p class="eyebrow" data-i18n="galleryPage.hero.eyebrow"></p>
-        <h1 data-i18n="galleryPage.hero.title"></h1>
+        <h1 tabindex="-1" id="main-content" data-i18n="galleryPage.hero.title"></h1>
         <p data-i18n="galleryPage.hero.text"></p>
       </div>
     </section>
@@ -38,31 +41,30 @@
     </section>
   </main>
 
-  <div id="gallery-lightbox" class="gallery-lightbox" hidden>
-    <div class="gallery-lightbox-backdrop" data-lightbox-close></div>
-    <div class="gallery-lightbox-panel" role="dialog" aria-modal="true" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.dialogLabel"}'>
+  <dialog id="gallery-lightbox" class="gallery-lightbox" closedby="any" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.dialogLabel"}'>
+    <div class="gallery-lightbox-panel">
       <div class="gallery-lightbox-toolbar">
         <div class="gallery-lightbox-meta">
           <span id="gallery-lightbox-label" class="gallery-lightbox-label" data-i18n="galleryPage.lightbox.imageLabel"></span>
-          <span id="gallery-lightbox-count" class="gallery-lightbox-count">1 / 1</span>
+          <span id="gallery-lightbox-count" class="gallery-lightbox-count" aria-live="polite">1 / 1</span>
         </div>
         <div class="gallery-lightbox-actions">
-          <button type="button" class="lightbox-icon-button" id="lightbox-zoom-out" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.zoomOut","title":"galleryPage.lightbox.zoomOut"}'><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
-          <button type="button" class="lightbox-icon-button" id="lightbox-zoom-reset" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.zoomReset","title":"galleryPage.lightbox.zoomReset"}'><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg></button>
-          <button type="button" class="lightbox-icon-button" id="lightbox-zoom-in" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.zoomIn","title":"galleryPage.lightbox.zoomIn"}'><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
-          <button type="button" class="lightbox-icon-button" id="lightbox-close" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.close","title":"galleryPage.lightbox.close"}'><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+          <button type="button" class="lightbox-icon-button" id="lightbox-zoom-out" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.zoomOut","title":"galleryPage.lightbox.zoomOut"}' title=""><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+          <button type="button" class="lightbox-icon-button" id="lightbox-zoom-reset" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.zoomReset","title":"galleryPage.lightbox.zoomReset"}' title=""><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg></button>
+          <button type="button" class="lightbox-icon-button" id="lightbox-zoom-in" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.zoomIn","title":"galleryPage.lightbox.zoomIn"}' title=""><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+          <button type="button" class="lightbox-icon-button" id="lightbox-close" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.close","title":"galleryPage.lightbox.close"}' title=""><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
         </div>
       </div>
 
       <div class="gallery-lightbox-stage">
-        <button type="button" class="gallery-nav-button gallery-nav-prev" id="lightbox-prev" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.previous","title":"galleryPage.lightbox.previous"}'><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+        <button type="button" class="gallery-nav-button gallery-nav-prev" id="lightbox-prev" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.previous","title":"galleryPage.lightbox.previous"}' title=""><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
         <div class="gallery-lightbox-viewport">
           <img id="gallery-lightbox-image" src="" alt="" data-i18n-attr='{"alt":"galleryPage.lightbox.imageAlt"}' />
         </div>
-        <button type="button" class="gallery-nav-button gallery-nav-next" id="lightbox-next" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.next","title":"galleryPage.lightbox.next"}'><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+        <button type="button" class="gallery-nav-button gallery-nav-next" id="lightbox-next" aria-label="" data-i18n-attr='{"aria-label":"galleryPage.lightbox.next","title":"galleryPage.lightbox.next"}' title=""><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <div data-site-footer></div>
   <div data-sticky-booking></div>

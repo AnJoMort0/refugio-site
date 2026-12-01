@@ -1,0 +1,2 @@
+# Preserve vendored upstream Markdown formatting, including intentional hard breaks.
+.agents/skills/** -whitespace

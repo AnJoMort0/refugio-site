@@ -1,16 +1,5 @@
-function prettifyLabel(label) {
-  return label
-    .split(/\s+/)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
-
-function getMasonryHeight(item, columnWidth) {
-  const image = item.querySelector('img');
-  if (!image?.naturalWidth || !image?.naturalHeight) return;
-
-  return Math.round((image.naturalHeight / image.naturalWidth) * columnWidth);
-}
+import { getCurrentDictionary } from '../services/i18n.js';
+import { galleryImages, galleryTiles } from '../services/gallery-data.js';
 
 export async function initGalleryPage() {
   const grid = document.querySelector('#gallery-grid');
@@ -28,17 +17,15 @@ export async function initGalleryPage() {
   const zoomOutButton = document.querySelector('#lightbox-zoom-out');
   const zoomResetButton = document.querySelector('#lightbox-zoom-reset');
   const lightboxViewport = document.querySelector('.gallery-lightbox-viewport');
-  const closeTargets = document.querySelectorAll('[data-lightbox-close]');
-  const gap = 16;
 
   let images = [];
+  let manifest;
   let activeIndex = 0;
   let zoom = 1;
   let panX = 0;
   let panY = 0;
   let panStart = null;
   let swipeStart = null;
-  let resizeFrame = null;
 
   const clampPan = () => {
     if (!lightboxImage || !lightboxViewport || zoom <= 1) {
@@ -69,6 +56,7 @@ export async function initGalleryPage() {
     applyLightboxTransform();
     if (zoomResetButton) {
       zoomResetButton.textContent = `${Math.round(zoom * 100)}%`;
+      zoomResetButton.setAttribute('aria-label', `${zoomResetButton.textContent} · ${getCurrentDictionary().galleryPage?.lightbox?.zoomReset || ''}`);
     }
   };
 
@@ -88,17 +76,11 @@ export async function initGalleryPage() {
   const openLightbox = (index) => {
     activeIndex = index;
     renderLightbox();
-    document.body.classList.add('gallery-lightbox-open');
-    lightbox?.removeAttribute('hidden');
+    lightbox?.showModal();
   };
 
   const closeLightbox = () => {
-    document.body.classList.remove('gallery-lightbox-open');
-    lightbox?.setAttribute('hidden', '');
-    if (lightboxImage) {
-      lightboxImage.removeAttribute('src');
-    }
-    lightboxViewport?.classList.remove('is-zoomed', 'is-panning');
+    lightbox?.close();
   };
 
   const goTo = (direction) => {
@@ -106,188 +88,95 @@ export async function initGalleryPage() {
     renderLightbox();
   };
 
-  const layoutMasonry = () => {
-    const items = Array.from(grid.children);
-    if (!items.length) return;
-
-    const gridWidth = grid.clientWidth;
-    const minimumColumnWidth = window.innerWidth < 768 ? 160 : 220;
-    const columnCount = Math.max(1, Math.floor((gridWidth + gap) / (minimumColumnWidth + gap)));
-    const columnWidth = (gridWidth - gap * (columnCount - 1)) / columnCount;
-    const columnHeights = Array.from({ length: columnCount }, () => 0);
-
-    items.forEach((item) => {
-      const height = getMasonryHeight(item, columnWidth);
-      if (!height) return;
-
-      const targetColumn = columnHeights.indexOf(Math.min(...columnHeights));
-      const left = (columnWidth + gap) * targetColumn;
-      const top = columnHeights[targetColumn];
-
-      item.style.width = `${columnWidth}px`;
-      item.style.height = `${height}px`;
-      item.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
-
-      columnHeights[targetColumn] = top + height + gap;
-    });
-
-    const tallestColumn = Math.max(...columnHeights);
-    grid.style.height = `${Math.max(tallestColumn - gap, 0)}px`;
-    grid.classList.add('is-ready');
-  };
-
-  const queueLayout = () => {
-    if (resizeFrame) {
-      window.cancelAnimationFrame(resizeFrame);
-    }
-
-    resizeFrame = window.requestAnimationFrame(() => {
-      layoutMasonry();
-      resizeFrame = null;
-    });
-  };
-
   const mountImages = () => {
-    const fragment = document.createDocumentFragment();
-
-    images.forEach((image, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'gallery-tile';
-      button.setAttribute('aria-label', image.label);
-      button.innerHTML = `
-        <span class="gallery-tile-media">
-          <img src="${image.src}" alt="${image.alt}" loading="lazy" decoding="async" />
-        </span>
-      `;
-      button.addEventListener('click', () => openLightbox(index));
-      fragment.append(button);
+    if (grid.querySelectorAll('[data-gallery-index]').length !== images.length) grid.innerHTML = galleryTiles(images);
+    grid.querySelectorAll('[data-gallery-index]').forEach((button) => {
+      button.addEventListener('click', () => openLightbox(Number(button.dataset.galleryIndex)));
     });
-
-    grid.replaceChildren(fragment);
-
-    const items = Array.from(grid.children);
-    items.forEach((item) => {
-      const image = item.querySelector('img');
-      const resize = () => queueLayout();
-
-      if (image?.complete) {
-        resize();
-      } else {
-        image?.addEventListener('load', resize, { once: true });
-      }
-    });
-    queueLayout();
-    window.addEventListener('resize', queueLayout, { passive: true });
   };
 
   try {
     const response = await fetch('./assets/images/manifest.json');
-    if (!response.ok) throw new Error('Manifest not found');
-
-    const manifest = await response.json();
-    images = manifest.map((entry) => ({
-      src: entry.src,
-      label: prettifyLabel(entry.label),
-      alt: `Refúgio - ${prettifyLabel(entry.label)}`
-    }));
-
-    if (!images.length) throw new Error('No images in manifest');
-    mountImages();
-  } catch (error) {
-    console.error(error);
-    emptyState?.removeAttribute('hidden');
+    if (!response.ok) throw new Error('Gallery unavailable');
+    manifest = await response.json();
+    images = galleryImages(manifest, getCurrentDictionary());
+    if (!images.length) throw new Error('Gallery empty');
+  } catch {
+    emptyState.hidden = false;
     return;
   }
 
-  closeButton?.addEventListener('click', closeLightbox);
-  prevButton?.addEventListener('click', () => goTo(-1));
-  nextButton?.addEventListener('click', () => goTo(1));
-  zoomInButton?.addEventListener('click', () => setZoom(zoom + 0.25));
-  zoomOutButton?.addEventListener('click', () => setZoom(zoom - 0.25));
-  zoomResetButton?.addEventListener('click', () => setZoom(1));
-  closeTargets.forEach((target) => target.addEventListener('click', closeLightbox));
-  lightboxImage?.setAttribute('draggable', 'false');
+  mountImages();
+  document.addEventListener('language:changed', () => {
+    images = galleryImages(manifest, getCurrentDictionary());
+    grid.querySelectorAll('[data-gallery-index]').forEach((button, index) => {
+      button.setAttribute('aria-label', images[index].label);
+      button.querySelector('img').alt = images[index].alt;
+    });
+    if (lightbox.open) renderLightbox();
+  });
+  closeButton.addEventListener('click', closeLightbox);
+  prevButton.addEventListener('click', () => goTo(-1));
+  nextButton.addEventListener('click', () => goTo(1));
+  zoomInButton.addEventListener('click', () => setZoom(zoom + 0.25));
+  zoomOutButton.addEventListener('click', () => setZoom(zoom - 0.25));
+  zoomResetButton.addEventListener('click', () => setZoom(1));
+  lightboxImage.draggable = false;
+  lightboxImage.addEventListener('load', () => { clampPan(); applyLightboxTransform(); });
 
-  lightbox?.addEventListener('click', (event) => {
-    if (event.target === lightbox) closeLightbox();
+  lightbox.addEventListener('close', () => {
+    swipeStart = null;
+    panStart = null;
+    lightboxViewport.classList.remove('is-zoomed', 'is-panning');
+  });
+  lightbox.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (['ArrowRight', 'ArrowLeft', '+', '-'].includes(event.key)) event.preventDefault();
+    if (event.key === 'ArrowRight') goTo(1);
+    if (event.key === 'ArrowLeft') goTo(-1);
+    if (event.key === '+') setZoom(zoom + 0.25);
+    if (event.key === '-') setZoom(zoom - 0.25);
   });
 
-  lightboxViewport?.addEventListener('pointerdown', (event) => {
+  lightboxViewport.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
-
-    if (zoom <= 1) {
-      swipeStart = {
-        pointerId: event.pointerId,
-        clientX: event.clientX,
-        clientY: event.clientY
-      };
-      lightboxViewport.setPointerCapture(event.pointerId);
-      return;
+    const pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    if (zoom <= 1) swipeStart = pointer;
+    else {
+      event.preventDefault();
+      panStart = { ...pointer, panX, panY };
+      lightboxViewport.classList.add('is-panning');
     }
-
-    event.preventDefault();
-    panStart = {
-      pointerId: event.pointerId,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      panX,
-      panY
-    };
     lightboxViewport.setPointerCapture(event.pointerId);
-    lightboxViewport.classList.add('is-panning');
   });
-
-  lightboxViewport?.addEventListener('pointermove', (event) => {
-    if (!panStart || panStart.pointerId !== event.pointerId) return;
-
-    panX = panStart.panX + event.clientX - panStart.clientX;
-    panY = panStart.panY + event.clientY - panStart.clientY;
+  lightboxViewport.addEventListener('pointermove', (event) => {
+    if (!panStart || panStart.id !== event.pointerId) return;
+    panX = panStart.panX + event.clientX - panStart.x;
+    panY = panStart.panY + event.clientY - panStart.y;
     clampPan();
     applyLightboxTransform();
   });
-
-  ['pointerup', 'pointercancel'].forEach((eventName) => {
-    lightboxViewport?.addEventListener(eventName, (event) => {
-      if (swipeStart?.pointerId === event.pointerId) {
-        const deltaX = event.clientX - swipeStart.clientX;
-        const deltaY = event.clientY - swipeStart.clientY;
-        const shouldNavigate = eventName === 'pointerup'
-          && Math.abs(deltaX) >= 48
-          && Math.abs(deltaX) > Math.abs(deltaY) * 1.2;
+  for (const eventName of ['pointerup', 'pointercancel']) {
+    lightboxViewport.addEventListener(eventName, (event) => {
+      if (swipeStart?.id === event.pointerId) {
+        const dx = event.clientX - swipeStart.x;
+        const dy = event.clientY - swipeStart.y;
+        if (eventName === 'pointerup' && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2) goTo(dx < 0 ? 1 : -1);
         swipeStart = null;
-        if (shouldNavigate) goTo(deltaX < 0 ? 1 : -1);
       }
-
-      if (!panStart || panStart.pointerId !== event.pointerId) return;
-
-      panStart = null;
-      lightboxViewport.classList.remove('is-panning');
+      if (panStart?.id === event.pointerId) {
+        panStart = null;
+        lightboxViewport.classList.remove('is-panning');
+      }
     });
-  });
-
-  lightboxViewport?.addEventListener('wheel', (event) => {
+  }
+  lightboxViewport.addEventListener('wheel', (event) => {
     event.preventDefault();
-
     if (zoom > 1 && !event.ctrlKey && !event.metaKey) {
       panX -= event.deltaX;
       panY -= event.deltaY;
       clampPan();
       applyLightboxTransform();
-      return;
-    }
-
-    setZoom(zoom + (event.deltaY < 0 ? 0.12 : -0.12));
+    } else setZoom(zoom + (event.deltaY < 0 ? 0.12 : -0.12));
   }, { passive: false });
-
-  document.addEventListener('keydown', (event) => {
-    if (lightbox?.hasAttribute('hidden')) return;
-
-    if (event.key === 'Escape') closeLightbox();
-    if (event.key === 'ArrowRight') goTo(1);
-    if (event.key === 'ArrowLeft') goTo(-1);
-    if (event.key === '+') setZoom(zoom + 0.25);
-    if (event.key === '-') setZoom(zoom - 0.25);
-    if (event.key === '0') setZoom(1);
-  });
 }

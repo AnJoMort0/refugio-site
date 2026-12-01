@@ -1,5 +1,6 @@
 import { readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { imageDimensions } from './image-metadata.mjs';
 
 const imageDir = path.resolve('public/assets/images');
 const manifestPath = path.resolve('public/assets/images/manifest.json');
@@ -20,5 +21,8 @@ const images = entries
   }))
   .sort((a, b) => a.src.localeCompare(b.src));
 
-await writeFile(manifestPath, `${JSON.stringify(images, null, 2)}\n`);
+const withDimensions = await Promise.all(images.map(async (image) => ({
+  ...image, ...await imageDimensions(path.join(imageDir, path.basename(image.src)))
+})));
+await writeFile(manifestPath, `${JSON.stringify(withDimensions, null, 2)}\n`);
 console.log(`Wrote ${images.length} gallery images to ${manifestPath}`);

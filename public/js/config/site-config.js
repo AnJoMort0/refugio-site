@@ -10,22 +10,18 @@ export const SITE_CONFIG = Object.freeze({
   contact: Object.freeze({
     email: 'reservas@orefugio.example',
     phoneDisplay: '+351 000 000 000',
-    phoneHref: '+351000000000',
-    whatsappNumber: ''
+    get phoneHref() { return this.phoneDisplay.replace(/[^+\d]/g, ''); },
+    get whatsappNumber() { return this.phoneDisplay.replace(/\D/g, ''); }
   }),
-  hosts: Object.freeze([
-    Object.freeze({ id: 'host-1', name: 'Contacto 1', roleKey: 'primary', languages: ['PT', 'EN'], phone: '', whatsapp: '' }),
-    Object.freeze({ id: 'host-2', name: 'Contacto 2', roleKey: 'staySupport', languages: ['PT', 'FR'], phone: '', whatsapp: '' }),
-    Object.freeze({ id: 'host-3', name: 'Contacto 3', roleKey: 'staySupport', languages: ['PT', 'ES'], phone: '', whatsapp: '' })
-  ]),
+  hosts: Object.freeze([]),
   wifi: Object.freeze({
     ssid: '',
     password: '',
     security: 'WPA'
   }),
   social: Object.freeze({
-    facebook: 'https://example.com/REFUGIO_FACEBOOK_URL_REPLACE_ME',
-    instagram: 'https://example.com/REFUGIO_INSTAGRAM_URL_REPLACE_ME'
+    facebook: '',
+    instagram: ''
   }),
   creator: Object.freeze({
     name: 'André Fonseca',
@@ -43,7 +39,8 @@ export const SITE_CONFIG = Object.freeze({
 
 export function buildWhatsAppUrl(message = '', phoneNumber = SITE_CONFIG.contact.whatsappNumber) {
   const normalizedNumber = String(phoneNumber || '').replace(/\D/g, '');
-  const destination = normalizedNumber ? `https://wa.me/${normalizedNumber}` : 'https://wa.me/';
+  if (!normalizedNumber || /^0+$/.test(normalizedNumber)) return '';
+  const destination = `https://wa.me/${normalizedNumber}`;
   return message ? `${destination}?text=${encodeURIComponent(message)}` : destination;
 }
 
@@ -62,8 +59,8 @@ export function applySiteConfig(root = document, dictionary = {}) {
   const linkMap = {
     maps: SITE_CONFIG.property.mapsUrl,
     review: SITE_CONFIG.property.reviewUrl,
-    email: `mailto:${SITE_CONFIG.contact.email}`,
-    phone: `tel:${SITE_CONFIG.contact.phoneHref}`,
+    email: SITE_CONFIG.contact.email ? `mailto:${SITE_CONFIG.contact.email}` : '',
+    phone: SITE_CONFIG.contact.phoneHref ? `tel:${SITE_CONFIG.contact.phoneHref}` : '',
     facebook: SITE_CONFIG.social.facebook,
     instagram: SITE_CONFIG.social.instagram,
     creator: SITE_CONFIG.creator.url,
@@ -73,25 +70,38 @@ export function applySiteConfig(root = document, dictionary = {}) {
   root.querySelectorAll('[data-site-link]').forEach((element) => {
     const href = linkMap[element.dataset.siteLink];
     if (href) element.setAttribute('href', href);
+    else element.removeAttribute('href');
+    element.hidden = !href;
   });
 
-  const sourceMap = {
-    mapsEmbed: SITE_CONFIG.property.mapsEmbedUrl
-  };
-
-  root.querySelectorAll('[data-site-src]').forEach((element) => {
-    const source = sourceMap[element.dataset.siteSrc];
-    if (source) element.setAttribute('src', source);
+  root.querySelectorAll('[data-load-map]').forEach((button) => {
+    if (button.dataset.bound) return;
+    button.dataset.bound = 'true';
+    button.addEventListener('click', () => {
+      const frame = button.closest('.map-embed-card')?.querySelector('[data-site-src="mapsEmbed"]');
+      if (!frame) return;
+      frame.src = SITE_CONFIG.property.mapsEmbedUrl;
+      frame.hidden = false;
+      button.parentElement.hidden = true;
+    });
   });
 
   const whatsappMessage = dictionary.footer?.whatsappMessage || '';
   root.querySelectorAll('[data-site-whatsapp]').forEach((element) => {
     const message = element.dataset.whatsappMessage || whatsappMessage;
-    element.setAttribute('href', buildWhatsAppUrl(message));
+    const href = buildWhatsAppUrl(message);
+    if (href) element.setAttribute('href', href);
+    else element.removeAttribute('href');
+    element.hidden = !href;
   });
 
   root.querySelectorAll('[data-site-copy]').forEach((element) => {
     const value = valueMap[element.dataset.siteCopy];
     if (value !== undefined) element.dataset.copyValue = value;
+    element.hidden = !value;
+  });
+
+  root.querySelectorAll('.footer-contact').forEach((group) => {
+    group.hidden = !SITE_CONFIG.contact.email && !SITE_CONFIG.contact.phoneHref;
   });
 }

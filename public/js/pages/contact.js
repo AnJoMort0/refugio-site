@@ -24,6 +24,8 @@ const LANGUAGE_BY_PAGE_LANG = {
 
 function setFieldValidity(input, message = '') {
   input?.setCustomValidity(message);
+  if (message) input?.setAttribute('aria-invalid', 'true');
+  else input?.removeAttribute('aria-invalid');
   input?.closest('.field')?.classList.toggle('is-invalid', Boolean(message));
 }
 
@@ -114,14 +116,6 @@ export async function initContactPage() {
 
   function applyUrlPrefill() {
     if (!form) return;
-
-    ['name', 'email', 'phone', 'message'].forEach((name) => {
-      const value = params.get(name);
-      const field = form.elements.namedItem(name);
-      if (value && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
-        field.value = value;
-      }
-    });
 
     const contactLanguage = params.get('contact_language');
     if (contactLanguage && languageSelect) {
@@ -260,22 +254,7 @@ export async function initContactPage() {
   form?.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!validateContactForm()) return;
-
-    const data = new FormData(form);
-    const nextParams = new URLSearchParams();
-
-    for (const [key, value] of data.entries()) {
-      if (typeof File !== 'undefined' && value instanceof File) continue;
-
-      const text = String(value).trim();
-      if (text) nextParams.set(key, text);
-    }
-
-    const attachmentNames = getSelectedAttachments().map((file) => file.name.trim()).filter(Boolean);
-    if (attachmentNames.length) {
-      nextParams.set('attachments', attachmentNames.join(', '));
-    }
-
-    window.location.href = `${form.getAttribute('action') || './obrigado.html'}?${nextParams.toString()}`;
+    // Owner-review adapter: replace with durable API acceptance before live use.
+    window.location.href = './obrigado.html';
   });
 }

@@ -52,6 +52,8 @@ The prototype is suitable for owner review and workflow testing. It is not suita
 - [x] Keep the header, language control, menu button, and floating actions inside mobile safe areas.
 - [x] Use PT/EN/FR/ES initials in the compact language trigger while retaining full language names in its menu.
 - [x] Remove full-page horizontal overflow at narrow widths.
+- [ ] Replace the language button with a simple language symbol to take less space
+- [ ] Give the top bar menu an intermediary space between showing all, and showing the menu button: Show as many menu options as the screen allows (prioritising the most important ones, like contact, booking, accomodation) with a "More" at the end
 
 ### 1.3 Homepage
 
@@ -86,7 +88,8 @@ The prototype is suitable for owner review and workflow testing. It is not suita
 - [x] Move the Summary immediately before Details only on mobile.
 - [x] Hide the bicycle booking control when the service is disabled in admin.
 - [x] Keep all booking validation and pricing copy in locale files.
-- [ ] Add new mandatory fields sorted in their appropriate place: address with [street nr] [postal code] [city] [country (is a a drop-down menu from an imported from some ressource/public database/API possible here? with the possibility of searching by typing in the field?]. In this case the Nationality field in admin becomes useless, so remove it from owner and employee. Add the address fields to the owner reservation page
+- [x] Add new mandatory fields sorted in their appropriate place: address with [street nr] [postal code] [city] [country (is a a drop-down menu from an imported from some ressource/public database/API possible here? with the possibility of searching by typing in the field?]. In this case the Nationality field in admin becomes useless, so remove it from owner and employee. Add the address fields to the owner reservation page
+  - [ ] If possible, make the top option in the country field, the region of the user
 
 ### 1.6 Contact, confirmation, thanks, and errors
 

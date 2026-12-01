@@ -17,14 +17,17 @@
   <link rel="stylesheet" href="./css/components.css" />
   <link rel="stylesheet" href="./css/mobile.css" />
   <link rel="stylesheet" href="./css/pages/contacto.css" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
 </head>
 <body data-page="contact">
   <div data-site-header></div>
   <main class="contact-page">
+    <p class="container page-error" data-page-status data-i18n="requestErrors.load" role="alert" hidden></p>
     <section class="section contact-page-intro">
       <div class="container content-column">
         <p class="eyebrow" data-i18n="contactPage.hero.eyebrow"></p>
-        <h1 data-i18n="contactPage.hero.title"></h1>
+        <h1 tabindex="-1" id="main-content" data-i18n="contactPage.hero.title"></h1>
         <p data-i18n="contactPage.hero.text"></p>
         <div class="contact-hero-actions">
           <a class="button button-primary" href="#mensagem" data-i18n="contactPage.hero.primaryCta"></a>
@@ -35,7 +38,7 @@
 
     <section id="mensagem" class="section section-alt contact-message-section">
       <div class="container contact-layout">
-        <form class="contact-card contact-form" action="./obrigado.html" method="get" novalidate>
+        <form class="contact-card contact-form" action="./obrigado.html" method="post" data-prototype-form inert novalidate>
           <div class="contact-card-header">
             <p class="eyebrow" data-i18n="contactPage.form.eyebrow"></p>
             <h2 data-i18n="contactPage.form.title"></h2>
@@ -136,8 +139,8 @@
             <h2 data-i18n="contactPage.social.title"></h2>
             <div class="contact-social-links">
               <a class="button contact-secondary-button" href="#" data-site-link="review" target="_blank" rel="noopener" data-i18n="contactPage.social.googleMaps"></a>
-              <a class="button contact-secondary-button" href="#" data-site-link="facebook" target="_blank" rel="noopener" data-i18n="contactPage.social.facebook"></a>
-              <a class="button contact-secondary-button" href="#" data-site-link="instagram" target="_blank" rel="noopener" data-i18n="contactPage.social.instagram"></a>
+              <a hidden class="button contact-secondary-button" data-site-link="facebook" target="_blank" rel="noopener" data-i18n="contactPage.social.facebook"></a>
+              <a hidden class="button contact-secondary-button" data-site-link="instagram" target="_blank" rel="noopener" data-i18n="contactPage.social.instagram"></a>
             </div>
           </section>
         </aside>

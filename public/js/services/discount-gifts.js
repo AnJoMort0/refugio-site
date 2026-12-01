@@ -65,11 +65,17 @@ export function calculateGiftRewardDiscount(value, context = {}) {
     bikeDays: Math.min(reward.bikeDays, bikeRentalDays)
   };
 
-  const accommodationAmount = sumLowestRates(
+  const accommodationValue = sumLowestRates(
     nightGuestRates.map((guestRates) => getNightGiftValue(guestRates, applied.guests)),
     applied.nights
   );
-  const bikeAmount = applied.bikes * applied.bikeDays * Math.max(0, Number(context.bikeDayPrice || 0));
+  const bikeValue = applied.bikes * applied.bikeDays * Math.max(0, Number(context.bikeDayPrice || 0));
+  const accommodationAmount = Math.min(accommodationValue, context.accommodationValue === undefined
+    ? Infinity
+    : Math.max(0, Number(context.accommodationValue) || 0));
+  const bikeAmount = Math.min(bikeValue, context.bikeValue === undefined
+    ? Infinity
+    : Math.max(0, Number(context.bikeValue) || 0));
 
   return {
     reward,

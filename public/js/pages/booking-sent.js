@@ -1,13 +1,6 @@
 import { getCurrentDictionary, getNestedValue } from '../services/i18n.js';
 import { diffCalendarDays as diffNights, parseDateKey } from '../utils/date.js';
-
-const PRICE_CONFIG = {
-  adultPerNight: 70,
-  minimumPaidAdults: 2,
-  childPerNight: 65,
-  bikePerDay: 5,
-  securityDeposit: 200
-};
+import { readBookingReceipt } from '../services/prototype-storage.js';
 
 function formatCurrency(value) {
   const amount = Math.round(Number(value || 0) * 100) / 100;
@@ -34,16 +27,6 @@ function textToBoolean(value) {
   return ['on', 'true', '1', 'yes', 'sim'].includes((value || '').toLowerCase());
 }
 
-function buildReservationTotal({ nights, adults, children, includeDeposit, bikeDays = 0 }) {
-  const paidAdultCount = adults > 0
-    ? Math.max(adults, Number(PRICE_CONFIG.minimumPaidAdults || 2))
-    : 0;
-  const nightlyAccommodation =
-    (paidAdultCount * PRICE_CONFIG.adultPerNight) + (Math.max(0, children) * PRICE_CONFIG.childPerNight);
-  const stayValue = nights > 0 ? nights * nightlyAccommodation : 0;
-  return stayValue + bikeDays * PRICE_CONFIG.bikePerDay + (includeDeposit ? PRICE_CONFIG.securityDeposit : 0);
-}
-
 function applyTemplate(template, values) {
   return Object.entries(values).reduce(
     (text, [key, value]) => text.replaceAll(`{${key}}`, value),
@@ -57,7 +40,7 @@ export async function initBookingSentPage() {
 
   const dictionary = getCurrentDictionary();
   const getText = (path) => getNestedValue(dictionary, path) || '';
-  const params = new URLSearchParams(window.location.search);
+  const params = readBookingReceipt();
 
   const reservationId = params.get('reservation_id') || params.get('request_id') || '';
   const checkin = params.get('checkin') || '';
@@ -71,7 +54,6 @@ export async function initBookingSentPage() {
   const phone = params.get('contact_phone') || '';
   const checkinTime = params.get('checkin_time') || '';
   const checkoutTime = params.get('checkout_time') || '';
-  const preferredLanguage = params.get('preferred_language') || '';
   const comments = params.get('comments') || '';
   const depositPrepay = textToBoolean(params.get('deposit_prepay') || '');
   const bedPreference = params.get('bed_preference') || '';
@@ -109,11 +91,7 @@ export async function initBookingSentPage() {
   if (content) content.hidden = !hasBookingData;
   if (!hasBookingData) return;
 
-  const fallbackTotal = Math.max(
-    0,
-    buildReservationTotal({ nights, adults, children, includeDeposit: depositPrepay, bikeDays }) - discountAmount
-  );
-  const totalWithDeposit = Math.max(Number(params.get('reservation_total') || fallbackTotal), 0);
+  const totalWithDeposit = Math.max(Number(params.get('reservation_total') || 0), 0);
 
   const setText = (selector, value) => {
     const node = document.querySelector(selector);
@@ -142,8 +120,9 @@ export async function initBookingSentPage() {
   setText('#sent-email', email || '-');
   setText('#sent-total', formatCurrency(totalWithDeposit));
 
-  toggleRow('#sent-discount-row', Boolean(discountCode && discountAmount > 0));
-  setText('#sent-discount', discountCode && discountAmount > 0 ? `${discountCode} · -${formatCurrency(discountAmount)}` : '-');
+  const groupDiscount = Math.max(0, Number(params.get('group_discount') || 0));
+  toggleRow('#sent-discount-row', discountAmount + groupDiscount > 0);
+  setText('#sent-discount', `${discountCode ? `${discountCode} · ` : ''}-${formatCurrency(discountAmount + groupDiscount)}`);
 
   toggleRow('#sent-bikes-row', bikeDays > 0);
   setText(
@@ -202,24 +181,8 @@ export async function initBookingSentPage() {
 
   const contactLink = document.querySelector('.booking-sent-actions .booking-contact-button');
   if (contactLink) {
-    const contactParams = new URLSearchParams();
-    const contactMessage = applyTemplate(
-      getText('bookingSentPage.actions.contactMessage'),
-      {
-        checkin: formatDate(checkin),
-        checkout: formatDate(checkout)
-      }
-    );
-
-    contactParams.set('context', 'requested');
-    contactParams.set('topic', 'requestQuestion');
-    contactParams.set('message', contactMessage);
-    if (reservationId) contactParams.set('reservation_id', reservationId);
-    if (preferredLanguage) contactParams.set('contact_language', preferredLanguage);
-    if (contactName || guestNames[0]) contactParams.set('name', contactName || guestNames[0]);
-    if (email) contactParams.set('email', email);
-    if (phone) contactParams.set('phone', phone);
-
-    contactLink.setAttribute('href', `./contacto.html?${contactParams.toString()}`);
+    contactLink.setAttribute('href', './contacto.html?context=requested&topic=requestQuestion');
   }
 }
+
+document.addEventListener('language:changed', initBookingSentPage);

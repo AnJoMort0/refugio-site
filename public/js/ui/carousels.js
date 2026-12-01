@@ -1,203 +1,42 @@
-import { getCurrentDictionary, getNestedValue } from '../services/i18n.js';
-
-function getText(dictionary, path) {
-  return getNestedValue(dictionary, path) || '';
-}
-
-function updateCarouselControlLabels(dictionary) {
-  document.querySelectorAll('.carousel-edge-control-prev').forEach((button) => {
-    button.setAttribute('aria-label', getText(dictionary, 'carousel.previous'));
-  });
-
-  document.querySelectorAll('.carousel-edge-control-next').forEach((button) => {
-    button.setAttribute('aria-label', getText(dictionary, 'carousel.next'));
-  });
-}
-
-function ensureCarouselShell(carousel) {
-  if (carousel.parentElement?.classList.contains('carousel-shell')) {
-    return carousel.parentElement;
-  }
-
-  const shell = document.createElement('div');
-  shell.className = 'carousel-shell';
-  carousel.parentNode?.insertBefore(shell, carousel);
-  shell.append(carousel);
-  return shell;
-}
-
-function createCarouselButton(direction, label) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = `carousel-edge-control carousel-edge-control-${direction}`;
-  button.textContent = direction === 'prev' ? '<' : '>';
-  button.setAttribute('aria-label', label);
-  return button;
-}
+﻿import { getCurrentDictionary } from '../services/i18n.js';
 
 export function initCarousels() {
-  updateCarouselControlLabels(getCurrentDictionary());
-
-  document.addEventListener('language:changed', (event) => {
-    updateCarouselControlLabels(event.detail?.dictionary || {});
-  });
-
+  const controls = [];
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   document.querySelectorAll('[data-carousel]').forEach((carousel) => {
-    const initialCards = Array.from(carousel.children);
-    const shell = ensureCarouselShell(carousel);
-    const getCloneCount = () => {
-      const firstCard = initialCards[0];
-      if (!firstCard) return 0;
+    const cards = [...carousel.children];
+    if (cards.length < 2) return;
+    carousel.tabIndex = 0;
+    const shell = document.createElement('div');
+    shell.className = 'carousel-shell';
+    carousel.before(shell);
+    shell.append(carousel);
 
-      const cardWidth = firstCard.getBoundingClientRect().width || 1;
-      return Math.max(1, Math.ceil(carousel.clientWidth / cardWidth));
+    const move = (direction) => {
+      const current = cards.reduce((closest, card) =>
+        Math.abs(card.offsetLeft - carousel.scrollLeft) < Math.abs(closest.offsetLeft - carousel.scrollLeft)
+          ? card : closest, cards[0]);
+      const next = cards[(cards.indexOf(current) + direction + cards.length) % cards.length];
+      carousel.scrollTo({ left: next.offsetLeft, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
     };
-
-    if (initialCards.length > 1) {
-      const cloneCount = Math.min(initialCards.length, getCloneCount());
-      const prependFragment = document.createDocumentFragment();
-      const appendFragment = document.createDocumentFragment();
-
-      initialCards.slice(-cloneCount).forEach((card, index) => {
-        const clone = card.cloneNode(true);
-        clone.dataset.carouselCloneOf = String(initialCards.length - cloneCount + index);
-        prependFragment.append(clone);
-      });
-
-      initialCards.slice(0, cloneCount).forEach((card, index) => {
-        const clone = card.cloneNode(true);
-        clone.dataset.carouselCloneOf = String(index);
-        appendFragment.append(clone);
-      });
-
-      carousel.prepend(prependFragment);
-      carousel.append(appendFragment);
+    for (const [direction, offset] of [['prev', -1], ['next', 1]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `carousel-edge-control carousel-edge-control-${direction}`;
+      button.textContent = direction === 'prev' ? '‹' : '›';
+      button.addEventListener('click', () => move(offset));
+      shell.append(button);
+      controls.push({ button, direction });
     }
-
-    let autoScrollTimer;
-    let pausedUntilPageMoves = false;
-    let pauseScrollY = window.scrollY;
-    const intervalMs = Number(carousel.dataset.carouselInterval || 7000);
-
-    const getRealCards = () => Array.from(carousel.children).filter((card) => !card.dataset.carouselCloneOf);
-
-    const getClosestCard = (cards) => {
-      const carouselRect = carousel.getBoundingClientRect();
-      const carouselCenter = carouselRect.left + (carouselRect.width / 2);
-
-      return cards.reduce((closestCard, card) => {
-        const cardRect = card.getBoundingClientRect();
-        const cardCenter = cardRect.left + (cardRect.width / 2);
-        const closestRect = closestCard.getBoundingClientRect();
-        const closestCenter = closestRect.left + (closestRect.width / 2);
-
-        return Math.abs(cardCenter - carouselCenter) < Math.abs(closestCenter - carouselCenter)
-          ? card
-          : closestCard;
-      }, cards[0]);
-    };
-
-    const centerCard = (card, behavior = 'smooth') => {
-      if (!card) return;
-
-      const carouselRect = carousel.getBoundingClientRect();
-      const cardRect = card.getBoundingClientRect();
-      const targetLeft = carousel.scrollLeft
-        + cardRect.left
-        - carouselRect.left
-        - ((carousel.clientWidth - cardRect.width) / 2);
-
-      carousel.scrollTo({
-        left: targetLeft,
-        behavior
-      });
-    };
-
-    const correctInfiniteLoopPosition = () => {
-      const cards = Array.from(carousel.children);
-      if (cards.length <= 2) return;
-
-      const closestCard = getClosestCard(cards);
-      const cloneIndex = closestCard.dataset.carouselCloneOf;
-      if (cloneIndex === undefined) return;
-
-      const realCards = getRealCards();
-      centerCard(realCards[Number(cloneIndex)], 'auto');
-    };
-
-    const pauseForManualScroll = () => {
-      pausedUntilPageMoves = true;
-      pauseScrollY = window.scrollY;
-      window.clearInterval(autoScrollTimer);
-    };
-
-    const scrollToNextItem = () => {
-      if (pausedUntilPageMoves) return;
-
-      const cards = getRealCards();
-      if (!cards.length) return;
-
-      const currentCard = getClosestCard(cards);
-      const currentIndex = cards.indexOf(currentCard);
-      const nextIndex = currentIndex === cards.length - 1 ? 0 : currentIndex + 1;
-      const loopClone = carousel.querySelector('[data-carousel-clone-of="0"]');
-      centerCard(currentIndex === cards.length - 1 && loopClone ? loopClone : cards[nextIndex]);
-    };
-
-    const scrollToAdjacentItem = (direction) => {
-      pauseForManualScroll();
-
-      const cards = Array.from(carousel.children);
-      if (!cards.length) return;
-
-      const currentCard = getClosestCard(cards);
-      const currentIndex = cards.indexOf(currentCard);
-      const targetCard = cards[currentIndex + direction];
-
-      centerCard(targetCard || cards[direction > 0 ? 0 : cards.length - 1]);
-    };
-
-    const startAutoScroll = () => {
-      window.clearInterval(autoScrollTimer);
-      autoScrollTimer = window.setInterval(scrollToNextItem, intervalMs);
-    };
-
-    ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach((eventName) => {
-      carousel.addEventListener(eventName, pauseForManualScroll, { passive: true });
+    carousel.addEventListener('keydown', (event) => {
+      if (event.target !== carousel || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      move(event.key === 'ArrowRight' ? 1 : -1);
     });
-
-    if (initialCards.length > 1 && !shell.querySelector('.carousel-edge-control')) {
-      const previousButton = createCarouselButton('prev', '');
-      const nextButton = createCarouselButton('next', '');
-
-      previousButton.addEventListener('click', (event) => {
-        scrollToAdjacentItem(-1);
-        if (event.detail > 0) previousButton.blur();
-      });
-      nextButton.addEventListener('click', (event) => {
-        scrollToAdjacentItem(1);
-        if (event.detail > 0) nextButton.blur();
-      });
-      shell.append(previousButton, nextButton);
-    }
-
-    window.addEventListener('scroll', () => {
-      if (!pausedUntilPageMoves || Math.abs(window.scrollY - pauseScrollY) < 24) return;
-
-      pausedUntilPageMoves = false;
-      startAutoScroll();
-    }, { passive: true });
-
-    let scrollTimeout;
-    carousel.addEventListener('scroll', () => {
-      window.clearTimeout(scrollTimeout);
-      scrollTimeout = window.setTimeout(correctInfiniteLoopPosition, 130);
-    }, { passive: true });
-
-    requestAnimationFrame(() => {
-      centerCard(getRealCards()[0], 'auto');
-    });
-
-    startAutoScroll();
   });
+  const updateLabels = (dictionary) => controls.forEach(({ button, direction }) => {
+    button.setAttribute('aria-label', dictionary.carousel?.[direction === 'prev' ? 'previous' : 'next'] || '');
+  });
+  updateLabels(getCurrentDictionary());
+  document.addEventListener('language:changed', ({ detail }) => updateLabels(detail.dictionary));
 }

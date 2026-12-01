@@ -1,7 +1,10 @@
 import { getActiveLanguage, getCurrentDictionary, getNestedValue } from '../services/i18n.js';
-import { getEffectivePricesForDate, getLimitedTimePriceComparison } from '../services/pricing-promotions.js';
+import { getEffectivePricesForDate, getGroupDiscount, getLimitedTimePriceComparison } from '../services/pricing-promotions.js';
+import { clearBookingReceipt, saveBookingReceipt } from '../services/prototype-storage.js';
+import { createAdminRepository } from '../admin/admin-store.js';
+import { BLOCKING_RESERVATION_STATUSES } from '../services/booking-rules.js';
 import { calculateGiftRewardDiscount, hasGiftReward, normalizeGiftReward } from '../services/discount-gifts.js';
-import { addDays, diffCalendarDays as diffNights, formatDateKey, parseDateKey } from '../utils/date.js';
+import { addDays, diffCalendarDays as diffNights, formatDateKey, getPropertyClock, parseDateKey } from '../utils/date.js';
 import { renderCountrySelect, resolveCountryCode } from '../utils/countries.js';
 import { isValidPhoneNumber } from '../utils/phone.js';
 
@@ -14,9 +17,7 @@ const PRICE_CONFIG = {
   securityDeposit: 200,
   seasons: []
 };
-const ADMIN_STORAGE_KEY = 'refugio-admin-prototype-state-v1';
-const ADMIN_DATA_VERSION = 6;
-const ADMIN_BLOCKING_STATUSES = new Set(['awaiting_payment', 'confirmed', 'checked_in']);
+const repository = createAdminRepository();
 let adminPrototypeStateSnapshot = null;
 
 function createWebsiteReservationId() {
@@ -24,7 +25,7 @@ function createWebsiteReservationId() {
   const year = now.getFullYear();
   const compactDate = `${year}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
   const compactTime = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-  const randomPart = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const randomPart = crypto.randomUUID().toUpperCase();
   return `WEB-${compactDate}-${compactTime}-${randomPart}`;
 }
 
@@ -119,7 +120,7 @@ function normalizeDiscountCode(value) {
 }
 
 function getDiscountPrototypeState() {
-  return getAdminPrototypeState() || adminPrototypeStateSnapshot;
+  return adminPrototypeStateSnapshot;
 }
 
 function isDiscountAvailableForDate(discount, checkIn) {
@@ -170,7 +171,9 @@ function getDiscountCodeResult(code, context) {
         ]),
         bikeCount: context.bikeCount,
         bikeRentalDays: context.bikeRentalDays,
-        bikeDayPrice: PRICE_CONFIG.bikePerDay
+        bikeDayPrice: PRICE_CONFIG.bikePerDay,
+        accommodationValue: stayValue,
+        bikeValue
       })
     : null;
   const rawAmount = discountType === 'gift'
@@ -201,7 +204,9 @@ function getDiscountCodeResult(code, context) {
 
 function buildReservationBreakdown({ nights, adults, children, includeDeposit, bikeDays = 0, bikeCount = 0, bikeRentalDays = 0, checkIn = '', checkOut = '', discountCode = '' }) {
   const stayPriceRows = getStayPriceRows({ nights, checkIn, checkOut });
-  const stayValue = buildStayValue({ nights, adults, children, checkIn, checkOut });
+  const accommodation = buildStayValue({ nights, adults, children, checkIn, checkOut });
+  const groupDiscount = getGroupDiscount(adminPrototypeStateSnapshot?.pricing, adults + children, nights, accommodation);
+  const stayValue = Math.max(0, accommodation - groupDiscount);
   const bikeValue = bikeDays * PRICE_CONFIG.bikePerDay;
   const depositValue = includeDeposit ? PRICE_CONFIG.securityDeposit : 0;
   const discount = getDiscountCodeResult(discountCode, {
@@ -221,40 +226,13 @@ function buildReservationBreakdown({ nights, adults, children, includeDeposit, b
     bikeValue,
     depositValue,
     discount,
+    groupDiscount,
     total: Math.max(0, stayValue + bikeValue + depositValue - discountAmount)
   };
 }
 
 function buildReservationTotal(options) {
   return buildReservationBreakdown(options).total;
-}
-
-function getAdminPrototypeState() {
-  try {
-    const state = JSON.parse(localStorage.getItem(ADMIN_STORAGE_KEY) || 'null');
-    return state && state.version === ADMIN_DATA_VERSION && Array.isArray(state.reservations) ? state : null;
-  } catch (error) {
-    return null;
-  }
-}
-
-async function getWritableAdminPrototypeState() {
-  const currentState = getAdminPrototypeState();
-  if (currentState && Array.isArray(currentState.websiteRequests)) return currentState;
-
-  try {
-    const { createInitialAdminState } = await import('../admin/admin-seed.js');
-    return createInitialAdminState();
-  } catch (error) {
-    return currentState;
-  }
-}
-
-function saveAdminPrototypeState(state) {
-  if (!state) return;
-  state.updatedAt = new Date().toISOString();
-  adminPrototypeStateSnapshot = state;
-  localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(state));
 }
 
 function addWebsiteRequestAudit(state, requestId) {
@@ -271,42 +249,24 @@ function addWebsiteRequestAudit(state, requestId) {
 }
 
 async function saveWebsiteRequestToAdminPrototype(request) {
-  try {
-    const state = await getWritableAdminPrototypeState();
-    if (!state) return;
-    if (!Array.isArray(state.websiteRequests)) state.websiteRequests = [];
-
-    const existingIndex = state.websiteRequests.findIndex((candidate) => candidate.id === request.id);
-    if (existingIndex >= 0) {
-      state.websiteRequests[existingIndex] = {
-        ...state.websiteRequests[existingIndex],
-        ...request,
-        updatedAt: new Date().toISOString()
-      };
-    } else {
-      state.websiteRequests.unshift(request);
-      const appliedCode = normalizeDiscountCode(request.pricing?.discountCode);
-      const appliedDiscount = state.pricing?.discounts?.find(
-        (discount) => normalizeDiscountCode(discount.code) === appliedCode
-      );
-      if (appliedDiscount) {
-        appliedDiscount.usedCount = Number(appliedDiscount.usedCount || 0) + 1;
-      }
-    }
-
-    addWebsiteRequestAudit(state, request.id);
-    saveAdminPrototypeState(state);
-  } catch (error) {
-    console.warn('Could not save booking request to admin prototype state.', error);
-  }
+  const state = await repository.load();
+  if (state.websiteRequests.some((candidate) => candidate.id === request.id)) return;
+  state.websiteRequests.unshift(request);
+  const appliedCode = normalizeDiscountCode(request.pricing?.discountCode);
+  const appliedDiscount = state.pricing?.discounts?.find(
+    (discount) => normalizeDiscountCode(discount.code) === appliedCode
+  );
+  if (appliedDiscount) appliedDiscount.usedCount = Number(appliedDiscount.usedCount || 0) + 1;
+  addWebsiteRequestAudit(state, request.id);
+  adminPrototypeStateSnapshot = await repository.save(state);
 }
 
 function syncPriceConfigFromAdminState(state) {
   if (!state?.pricing) return;
 
-  PRICE_CONFIG.adultPerNight = Number(state.pricing.adultNight || PRICE_CONFIG.adultPerNight);
+  PRICE_CONFIG.adultPerNight = Number(state.pricing.adultNight ?? PRICE_CONFIG.adultPerNight);
   PRICE_CONFIG.minimumPaidAdults = Number(state.pricing.minimumPaidAdults || PRICE_CONFIG.minimumPaidAdults || 2);
-  PRICE_CONFIG.childPerNight = Number(state.pricing.childNight || PRICE_CONFIG.childPerNight);
+  PRICE_CONFIG.childPerNight = Number(state.pricing.childNight ?? PRICE_CONFIG.childPerNight);
   const bikeService = Array.isArray(state.services)
     ? state.services.find((service) => service.id === 'bikes')
     : null;
@@ -314,7 +274,7 @@ function syncPriceConfigFromAdminState(state) {
   PRICE_CONFIG.bikesEnabled = bikeService
     ? bikeService.enabled !== false && bikeService.showOnBooking !== false
     : true;
-  PRICE_CONFIG.securityDeposit = Number(state.pricing.securityDeposit || PRICE_CONFIG.securityDeposit);
+  PRICE_CONFIG.securityDeposit = Number(state.pricing.securityDeposit ?? PRICE_CONFIG.securityDeposit);
   PRICE_CONFIG.seasons = Array.isArray(state.pricing.seasons) ? state.pricing.seasons : [];
 }
 
@@ -322,7 +282,7 @@ function buildOccupiedRanges(adminState) {
   if (!adminState) return [];
 
   return adminState.reservations
-    .filter((reservation) => ADMIN_BLOCKING_STATUSES.has(reservation.status))
+    .filter((reservation) => BLOCKING_RESERVATION_STATUSES.has(reservation.status))
     .map((reservation) => ({
       start: reservation.stay?.checkIn,
       end: reservation.stay?.checkOut
@@ -332,34 +292,9 @@ function buildOccupiedRanges(adminState) {
 
 function usesPortugueseTimezone() {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const portugueseTimezones = new Set(['Europe/Lisbon', 'Atlantic/Azores', 'Atlantic/Madeira']);
+  const portugueseTimezones = new Set(['Europe/Lisbon', 'Atlantic/Madeira']);
 
   return Boolean(timeZone && portugueseTimezones.has(timeZone));
-}
-
-function getPortugalNow() {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Lisbon',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23'
-  });
-  const parts = Object.fromEntries(
-    formatter
-      .formatToParts(new Date())
-      .filter((part) => part.type !== 'literal')
-      .map((part) => [part.type, part.value])
-  );
-
-  return {
-    date: new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day)),
-    hour: Number(parts.hour),
-    minute: Number(parts.minute)
-  };
 }
 
 export async function initBookingPage() {
@@ -367,6 +302,14 @@ export async function initBookingPage() {
   if (!page) return;
 
   const form = document.querySelector('#booking-form');
+  let submitting = false;
+  const releaseSubmission = () => {
+    submitting = false;
+    form.removeAttribute('aria-busy');
+    const submitButton = form.querySelector('[type="submit"]');
+    if (submitButton) submitButton.disabled = false;
+  };
+  window.addEventListener('pageshow', (event) => { if (event.persisted) releaseSubmission(); });
   const checkinInput = document.querySelector('#checkin-date');
   const checkoutInput = document.querySelector('#checkout-date');
   const adultInput = document.querySelector('#adult-count');
@@ -435,13 +378,13 @@ export async function initBookingPage() {
   placeSummaryForViewport();
   summaryLayoutQuery.addEventListener('change', placeSummaryForViewport);
 
-  const portugalNow = getPortugalNow();
-  const adminState = getAdminPrototypeState() || await getWritableAdminPrototypeState();
+  const portugalNow = getPropertyClock();
+  const adminState = await repository.load();
   adminPrototypeStateSnapshot = adminState;
   syncPriceConfigFromAdminState(adminState);
   if (bikeServiceCard) bikeServiceCard.hidden = !PRICE_CONFIG.bikesEnabled;
   if (!PRICE_CONFIG.bikesEnabled && bikeReservationToggle) bikeReservationToggle.checked = false;
-  const today = portugalNow.date;
+  const today = parseDateKey(portugalNow.dateKey);
   today.setHours(0, 0, 0, 0);
   const earliestCheckinDate = addDays(today, portugalNow.hour < 15 ? 1 : 2);
   const occupiedRanges = buildOccupiedRanges(adminState);
@@ -483,6 +426,8 @@ export async function initBookingPage() {
   function setFieldValidity(input, message = '') {
     if (!input) return;
     input.setCustomValidity(message);
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
     input
       .closest('.field, .booking-toggle, .booking-confirmation, .booking-choice-card')
       ?.classList.toggle('is-invalid', Boolean(message));
@@ -808,9 +753,10 @@ export async function initBookingPage() {
         .replace('{units}', String(bikeDays));
     }
     if (summaryDiscountRow && summaryDiscount) {
-      summaryDiscountRow.hidden = !hasCompleteStay || !breakdown.discount.valid;
-      summaryDiscount.textContent = breakdown.discount.valid
-        ? `-${formatCurrency(breakdown.discount.amount)}`
+      const discountTotal = breakdown.groupDiscount + (breakdown.discount.valid ? breakdown.discount.amount : 0);
+      summaryDiscountRow.hidden = !hasCompleteStay || discountTotal <= 0;
+      summaryDiscount.textContent = discountTotal > 0
+        ? `-${formatCurrency(discountTotal)}`
         : '-';
     }
     renderDiscountCodeStatus(breakdown.discount);
@@ -838,6 +784,10 @@ export async function initBookingPage() {
   }
 
   function renderCalendar() {
+    const focused = document.activeElement;
+    const restoreFocus = calendar.contains(focused);
+    const focusedDate = restoreFocus ? focused.dataset.date : '';
+    const focusedAction = restoreFocus ? focused.dataset.calendarAction : '';
     const { adults, children } = getGuestCounts();
     const paidAdultCount = getPaidAdultCount(adults);
     const calendarHeader = document.createElement('div');
@@ -846,6 +796,7 @@ export async function initBookingPage() {
     const previousButton = document.createElement('button');
     previousButton.type = 'button';
     previousButton.className = 'calendar-nav-button';
+    previousButton.dataset.calendarAction = 'previous';
     previousButton.textContent = '‹';
     previousButton.disabled = visibleMonthOffset === 0;
     previousButton.setAttribute('aria-label', getText('bookingPage.availability.previousMonths'));
@@ -869,6 +820,7 @@ export async function initBookingPage() {
     const nextButton = document.createElement('button');
     nextButton.type = 'button';
     nextButton.className = 'calendar-nav-button';
+    nextButton.dataset.calendarAction = 'next';
     nextButton.textContent = '›';
     nextButton.setAttribute('aria-label', getText('bookingPage.availability.nextMonths'));
     nextButton.addEventListener('click', () => {
@@ -879,6 +831,7 @@ export async function initBookingPage() {
     const todayButton = document.createElement('button');
     todayButton.type = 'button';
     todayButton.className = 'calendar-today-button';
+    todayButton.dataset.calendarAction = 'today';
     todayButton.textContent = getText('bookingPage.availability.todayButton');
     todayButton.disabled = visibleMonthOffset === 0;
     todayButton.addEventListener('click', () => {
@@ -993,7 +946,7 @@ export async function initBookingPage() {
           : 'bookingPage.availability.dayPriceLabel';
         button.setAttribute(
           'aria-label',
-          getText(dayLabelKey)
+          `${button.textContent} · ` + getText(dayLabelKey)
             .replace('{date}', key)
             .replace('{price}', formatCurrency(currentPrice))
             .replace('{originalPrice}', formatCurrency(usualPrice))
@@ -1034,6 +987,13 @@ export async function initBookingPage() {
     }
 
     calendar.replaceChildren(calendarHeader, monthsWrapper);
+    if (restoreFocus) {
+      const replacement = focusedDate
+        ? calendar.querySelector(`[data-date="${focusedDate}"]:not(:disabled)`)
+        : calendar.querySelector(`[data-calendar-action="${focusedAction}"]:not(:disabled)`);
+      const fallback = focusedDate ? checkoutInput : nextButton;
+      (replacement || fallback).focus({ preventScroll: true });
+    }
   }
 
   let calendarSwipeStart = null;
@@ -1547,6 +1507,7 @@ export async function initBookingPage() {
     if (!confirmed) return;
 
     form.reset();
+    releaseSubmission();
     adultInput.value = '2';
     childInput.value = '0';
     bedPreferenceInputs.forEach((input) => {
@@ -1562,156 +1523,172 @@ export async function initBookingPage() {
   });
 
   form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (submitting) return;
     const message = validateBooking(true);
     if (message) {
-      event.preventDefault();
       setStatus(message);
       return;
     }
 
-    event.preventDefault();
-
-    const { adults, children, total } = getGuestCounts();
-    const nights = Math.max(diffNights(checkinInput.value, checkoutInput.value), 0);
-    const includeDeposit = Boolean(depositPrepayInput?.checked);
-    const bikeCount = bikeReservationToggle?.checked ? Math.max(0, Number(bikeCountInput?.value || 0)) : 0;
-    const bikeRentalDays = bikeReservationToggle?.checked ? Math.max(0, Number(bikeRentalDaysInput?.value || 0)) : 0;
-    const bikeDays = bikeCount * bikeRentalDays;
-    const totalBreakdown = buildReservationBreakdown({
-      nights,
-      adults,
-      children,
-      includeDeposit,
-      bikeDays,
-      bikeCount,
-      bikeRentalDays,
-      checkIn: checkinInput.value,
-      checkOut: checkoutInput.value,
-      discountCode: discountCodeInput?.value || ''
-    });
-    const totalEstimate = totalBreakdown.total;
-    const params = new URLSearchParams();
-    const action = form.getAttribute('action') || './reserva-enviada.html';
-    const commentsInput = form.querySelector('#reservation-comments');
-    const reservationId = createWebsiteReservationId();
-    const preferredLanguage = getActiveLanguage();
-    const childAges = Array.from(childAgeFields.querySelectorAll('input'))
-      .map((input) => input.value.trim())
-      .filter(Boolean)
-      .map(Number);
-    const selectedBedPreference = bedPreferenceInputs.find((input) => input.checked)?.value || '';
-    const comments = commentsInput instanceof HTMLTextAreaElement ? commentsInput.value.trim() : '';
-    const countryCode = resolveCountryCode(contactCountryInput?.value, getCountryLocale());
-
-    params.set('reservation_id', reservationId);
-    params.set('checkin', checkinInput.value);
-    params.set('checkout', checkoutInput.value);
-    params.set('nights', String(nights));
-    params.set('adults', String(adults));
-    params.set('children', String(children));
-    params.set('total_guests', String(total));
-    params.set('preferred_language', preferredLanguage);
-    params.set('contact_name', contactNameInput?.value.trim() || '');
-    params.set('contact_email', contactEmailInput?.value.trim() || '');
-
-    if (contactPhoneInput?.value.trim()) {
-      params.set('contact_phone', contactPhoneInput.value.trim());
-    }
-
-    if (checkinTimeInput?.value) {
-      params.set('checkin_time', checkinTimeInput.value);
-    }
-
-    if (checkoutTimeInput?.value) {
-      params.set('checkout_time', checkoutTimeInput.value);
-    }
-
-    if (selectedBedPreference) {
-      params.set('bed_preference', selectedBedPreference);
-    }
-
-    if (includeDeposit) {
-      params.set('deposit_prepay', 'true');
-    }
-
-    if (marketingOptInInput?.checked) {
-      params.set('marketing_opt_in', 'true');
-    }
-
-    if (bikeDays > 0) {
-      params.set('bike_count', String(bikeCount));
-      params.set('bike_rental_days', String(bikeRentalDays));
-      params.set('bike_days_total', String(bikeDays));
-    }
-
-    if (comments) {
-      params.set('comments', comments);
-    }
-
-    if (totalBreakdown.discount.valid) {
-      params.set('discount_code', totalBreakdown.discount.code);
-      params.set('discount_amount', String(totalBreakdown.discount.amount));
-      params.set('discount_title', totalBreakdown.discount.title || totalBreakdown.discount.code);
-      params.set('discount_kind', totalBreakdown.discount.type);
-    }
-
-    childAges.forEach((age) => params.append('child_age', String(age)));
-
-    params.set('reservation_total', String(totalEstimate));
-
-    await saveWebsiteRequestToAdminPrototype({
-      id: reservationId,
-      status: 'new',
-      submittedAt: new Date().toISOString(),
-      preferredLanguage,
-      contact: {
-        name: contactNameInput?.value.trim() || '',
-        email: contactEmailInput?.value.trim() || '',
-        phone: contactPhoneInput?.value.trim() || '',
-        address: {
-          street: contactStreetInput?.value.trim() || '',
-          postalCode: contactPostalCodeInput?.value.trim() || '',
-          city: contactCityInput?.value.trim() || '',
-          countryCode
-        }
-      },
-      stay: {
-        checkIn: checkinInput.value,
-        checkOut: checkoutInput.value,
-        checkInTime: checkinTimeInput?.value || '15:00',
-        checkOutTime: checkoutTimeInput?.value || '10:00'
-      },
-      guests: {
+    submitting = true;
+    const submitButton = form.querySelector('[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
+    form.setAttribute('aria-busy', 'true');
+    let saved = false;
+    try {
+      const { adults, children, total } = getGuestCounts();
+      const nights = Math.max(diffNights(checkinInput.value, checkoutInput.value), 0);
+      const includeDeposit = Boolean(depositPrepayInput?.checked);
+      const bikeCount = bikeReservationToggle?.checked ? Math.max(0, Number(bikeCountInput?.value || 0)) : 0;
+      const bikeRentalDays = bikeReservationToggle?.checked ? Math.max(0, Number(bikeRentalDaysInput?.value || 0)) : 0;
+      const bikeDays = bikeCount * bikeRentalDays;
+      const totalBreakdown = buildReservationBreakdown({
+        nights,
         adults,
         children,
-        childAges
-      },
-      preferences: {
-        bed: selectedBedPreference
-      },
-      extras: {
-        bikes: {
-          count: bikeCount,
-          days: bikeRentalDays
-        }
-      },
-      depositPrepay: includeDeposit,
-      marketingOptIn: Boolean(marketingOptInInput?.checked),
-      comments,
-      pricing: totalBreakdown.discount.valid ? {
-        discountCode: totalBreakdown.discount.code,
-        discountTitle: totalBreakdown.discount.title || totalBreakdown.discount.code,
-        discountBenefitType: totalBreakdown.discount.type,
-        discountGift: totalBreakdown.discount.gift,
-        discountGiftApplied: totalBreakdown.discount.giftApplied,
-        discountType: 'amount',
-        discountPercent: 0,
-        discountAmount: totalBreakdown.discount.amount
-      } : undefined,
-      estimatedTotal: totalEstimate
-    });
+        includeDeposit,
+        bikeDays,
+        bikeCount,
+        bikeRentalDays,
+        checkIn: checkinInput.value,
+        checkOut: checkoutInput.value,
+        discountCode: discountCodeInput?.value || ''
+      });
+      const totalEstimate = totalBreakdown.total;
+      const params = new URLSearchParams();
+      const action = form.getAttribute('action') || './reserva-enviada.html';
+      const commentsInput = form.querySelector('#reservation-comments');
+      const reservationId = createWebsiteReservationId();
+      const preferredLanguage = getActiveLanguage();
+      const childAges = Array.from(childAgeFields.querySelectorAll('input'))
+        .map((input) => input.value.trim())
+        .filter(Boolean)
+        .map(Number);
+      const selectedBedPreference = bedPreferenceInputs.find((input) => input.checked)?.value || '';
+      const comments = commentsInput instanceof HTMLTextAreaElement ? commentsInput.value.trim() : '';
+      const countryCode = resolveCountryCode(contactCountryInput?.value, getCountryLocale());
 
-    window.location.href = `${action}?${params.toString()}`;
+      params.set('reservation_id', reservationId);
+      params.set('checkin', checkinInput.value);
+      params.set('checkout', checkoutInput.value);
+      params.set('nights', String(nights));
+      params.set('adults', String(adults));
+      params.set('children', String(children));
+      params.set('total_guests', String(total));
+      params.set('preferred_language', preferredLanguage);
+      params.set('contact_name', contactNameInput?.value.trim() || '');
+      params.set('contact_email', contactEmailInput?.value.trim() || '');
+
+      if (contactPhoneInput?.value.trim()) {
+        params.set('contact_phone', contactPhoneInput.value.trim());
+      }
+
+      if (checkinTimeInput?.value) {
+        params.set('checkin_time', checkinTimeInput.value);
+      }
+
+      if (checkoutTimeInput?.value) {
+        params.set('checkout_time', checkoutTimeInput.value);
+      }
+
+      if (selectedBedPreference) {
+        params.set('bed_preference', selectedBedPreference);
+      }
+
+      if (includeDeposit) {
+        params.set('deposit_prepay', 'true');
+      }
+
+      if (marketingOptInInput?.checked) {
+        params.set('marketing_opt_in', 'true');
+      }
+
+      if (bikeDays > 0) {
+        params.set('bike_count', String(bikeCount));
+        params.set('bike_rental_days', String(bikeRentalDays));
+        params.set('bike_days_total', String(bikeDays));
+      }
+
+      if (comments) {
+        params.set('comments', comments);
+      }
+
+      if (totalBreakdown.discount.valid) {
+        params.set('discount_code', totalBreakdown.discount.code);
+        params.set('discount_amount', String(totalBreakdown.discount.amount));
+        params.set('discount_title', totalBreakdown.discount.title || totalBreakdown.discount.code);
+        params.set('discount_kind', totalBreakdown.discount.type);
+      }
+
+      childAges.forEach((age) => params.append('child_age', String(age)));
+
+      params.set('reservation_total', String(totalEstimate));
+      params.set('group_discount', String(totalBreakdown.groupDiscount));
+      saveBookingReceipt(params);
+
+      await saveWebsiteRequestToAdminPrototype({
+        id: reservationId,
+        status: 'new',
+        submittedAt: new Date().toISOString(),
+        preferredLanguage,
+        contact: {
+          name: contactNameInput?.value.trim() || '',
+          email: contactEmailInput?.value.trim() || '',
+          phone: contactPhoneInput?.value.trim() || '',
+          address: {
+            street: contactStreetInput?.value.trim() || '',
+            postalCode: contactPostalCodeInput?.value.trim() || '',
+            city: contactCityInput?.value.trim() || '',
+            countryCode
+          }
+        },
+        stay: {
+          checkIn: checkinInput.value,
+          checkOut: checkoutInput.value,
+          checkInTime: checkinTimeInput?.value || '15:00',
+          checkOutTime: checkoutTimeInput?.value || '10:00'
+        },
+        guests: {
+          adults,
+          children,
+          childAges
+        },
+        preferences: {
+          bed: selectedBedPreference
+        },
+        extras: {
+          bikes: {
+            count: bikeCount,
+            days: bikeRentalDays
+          }
+        },
+        depositPrepay: includeDeposit,
+        marketingOptIn: Boolean(marketingOptInInput?.checked),
+        comments,
+        pricing: totalBreakdown.discount.valid ? {
+          discountCode: totalBreakdown.discount.code,
+          discountTitle: totalBreakdown.discount.title || totalBreakdown.discount.code,
+          discountBenefitType: totalBreakdown.discount.type,
+          discountGift: totalBreakdown.discount.gift,
+          discountGiftApplied: totalBreakdown.discount.giftApplied,
+          discountType: 'amount',
+          discountPercent: 0,
+          discountAmount: totalBreakdown.discount.amount
+        } : undefined,
+        estimatedTotal: totalEstimate
+      });
+
+      saved = true;
+      window.location.href = action;
+    } catch {
+      try { clearBookingReceipt(); } catch { /* Storage may be unavailable altogether. */ }
+      setStatus(getText('requestErrors.save'));
+    } finally {
+      if (!saved) {
+        releaseSubmission();
+      }
+    }
   });
 
   document.addEventListener('language:changed', (event) => {

@@ -7,6 +7,7 @@ import {
   promptAdminPwaInstall
 } from './pwa.js';
 import { createAdminRepository } from './admin-store.js';
+import { getPropertyDateKey } from '../utils/date.js';
 import { initCustomSelects } from '../ui/custom-selects.js';
 import {
   getIncompleteGiftRewardParts,
@@ -35,6 +36,7 @@ import {
   calculateExtraGuestAdjustmentTotals,
   calculateEmployeeEarnings,
   calculateReservationTotals,
+  csvEscape,
   dateRangeOverlaps,
   diffNights,
   escapeHtml,
@@ -146,10 +148,11 @@ const ICONS = {
   x: '<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>'
 };
 
+const initialPropertyDate = parseDateKey(getPropertyDateKey());
 const ui = {
   activeView: 'dashboard',
-  selectedDate: formatDateKey(new Date()),
-  calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  selectedDate: formatDateKey(initialPropertyDate),
+  calendarMonth: new Date(initialPropertyDate.getFullYear(), initialPropertyDate.getMonth(), 1),
   reservationFilters: {
     search: '',
     status: 'all',
@@ -205,6 +208,7 @@ const ui = {
 
 let currentUser = null;
 let state = null;
+let sessionExpiryTimer;
 let messageCatalog = { templates: [], requestReplies: [] };
 let adminCalendarSwipeStart = null;
 
@@ -411,7 +415,10 @@ function parseAdminDateInput(value, label = 'Data') {
   const trimmedValue = String(value || '').trim();
   if (!trimmedValue) throw new Error(`${label} é obrigatória.`);
 
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)) return trimmedValue;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)) {
+    if (!parseDateKey(trimmedValue)) throw new Error(`${label} não é uma data válida.`);
+    return trimmedValue;
+  }
 
   const match = trimmedValue.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
   if (!match) throw new Error(`${label} deve estar no formato dd/mm/aaaa, dd.mm.aaaa ou dd-mm-aaaa.`);
@@ -449,23 +456,13 @@ function formatDateInputValue(value) {
 function getDatePickerValueFromText(value) {
   const trimmedValue = String(value || '').trim();
   if (!trimmedValue) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)) return trimmedValue;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)) return parseDateKey(trimmedValue) ? trimmedValue : '';
 
-  const fullDateMatch = trimmedValue.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
-  if (fullDateMatch) {
-    const [, dayText, monthText, yearText] = fullDateMatch;
-    const date = new Date(Number(yearText), Number(monthText) - 1, Number(dayText));
-    if (!Number.isNaN(date.getTime())) return formatDateKey(date);
-  }
-
-  const monthDayMatch = trimmedValue.match(/^(\d{1,2})[./-](\d{1,2})$/);
-  if (monthDayMatch) {
-    const [, dayText, monthText] = monthDayMatch;
-    const date = new Date(new Date().getFullYear(), Number(monthText) - 1, Number(dayText));
-    if (!Number.isNaN(date.getTime())) return formatDateKey(date);
-  }
-
-  return '';
+  const match = trimmedValue.match(/^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{4}))?$/);
+  if (!match) return '';
+  const [, dayText, monthText, yearText = getPropertyDateKey().slice(0, 4)] = match;
+  const dateKey = `${yearText}-${monthText.padStart(2, '0')}-${dayText.padStart(2, '0')}`;
+  return parseDateKey(dateKey) ? dateKey : '';
 }
 
 function renderAdminDateControl({ name, value = '', placeholder = 'dd/mm/aaaa', required = false, pattern = getAdminDateInputPattern() }) {
@@ -883,7 +880,8 @@ function setNotice(message, type = 'success') {
 }
 
 function getLastLoginUsername(users) {
-  const storedUsername = localStorage.getItem(LAST_LOGIN_USERNAME_KEY);
+  let storedUsername;
+  try { storedUsername = localStorage.getItem(LAST_LOGIN_USERNAME_KEY); } catch { /* Remembered identity is optional. */ }
   if (storedUsername && users.some((user) => user.username === storedUsername)) {
     return storedUsername;
   }
@@ -893,7 +891,7 @@ function getLastLoginUsername(users) {
 
 function rememberLoginUsername(username) {
   if (!username) return;
-  localStorage.setItem(LAST_LOGIN_USERNAME_KEY, username);
+  try { localStorage.setItem(LAST_LOGIN_USERNAME_KEY, username); } catch { /* Remembered identity is optional. */ }
 }
 
 function markFormDirty(form) {
@@ -963,13 +961,14 @@ async function loadMessageCatalog() {
 }
 
 async function persist(message) {
-  clearUnsavedChanges();
   state = await repository.save(state);
+  clearUnsavedChanges();
   if (message) setNotice(message);
   renderApp();
 }
 
 function renderLogin(error = '') {
+  window.clearTimeout(sessionExpiryTimer);
   const availableUsers = getAvailableUsers();
   const selectedUsername = getLastLoginUsername(availableUsers);
   const userOptions = availableUsers
@@ -995,10 +994,6 @@ function renderLogin(error = '') {
           </label>
           <button class="button button-primary admin-login-button" type="submit">Entrar</button>
         </form>
-        <div class="admin-prototype-note">
-          <strong>Protótipo local</strong>
-          <p>Esta página usa dados de demonstração no navegador. Dados reais devem ficar atrás de APIs autenticadas antes da publicação.</p>
-        </div>
       </section>
     </main>
   `;
@@ -1014,6 +1009,8 @@ async function loadSessionAndState() {
   }
 
   currentUser = session.user;
+  window.clearTimeout(sessionExpiryTimer);
+  sessionExpiryTimer = window.setTimeout(expireSession, Math.max(0, new Date(session.expiresAt).getTime() - Date.now()));
   state = await repository.load();
   const employeeProfile = state.employees.find((employee) => employee.userId === currentUser.id);
   if (employeeProfile?.active === false) {
@@ -1026,6 +1023,21 @@ async function loadSessionAndState() {
   if (expireOverduePaymentReservations()) state = await repository.save(state);
   await loadMessageCatalog();
   renderApp();
+}
+
+function expireSession() {
+  logout();
+  currentUser = null;
+  state = null;
+  clearUnsavedChanges();
+  renderLogin('A sessão terminou. Volte a entrar.');
+}
+
+function sessionIsCurrent() {
+  const session = getStoredSession();
+  if (session && session.user.id === currentUser?.id) return true;
+  expireSession();
+  return false;
 }
 
 function expireOverduePaymentReservations() {
@@ -1273,7 +1285,7 @@ function renderDashboardView() {
   ].filter(Boolean);
 
   return `
-    <div class="admin-kpi-grid">
+    <div class="admin-kpi-grid" tabindex="0">
       ${currentGuestsMetric}
       ${timelineMetrics}
       ${renderMetric('Pedidos por rever', String(summary.openRequests.length), firstRequest ? `${firstRequest.contact.name} · ${formatDate(firstRequest.stay.checkIn)}` : 'Sem pedidos novos', summary.openRequests.length ? 'tone-gold' : '')}
@@ -1321,7 +1333,7 @@ function renderDashboardView() {
 function renderEmployeeDashboardView() {
   const employee = getEmployeeForUser(state, currentUser);
   const summary = summarizeDashboard(state);
-  const currentMonth = formatDateKey(new Date()).slice(0, 7);
+  const currentMonth = getPropertyDateKey().slice(0, 7);
 
   if (!employee) {
     return `
@@ -1339,7 +1351,7 @@ function renderEmployeeDashboardView() {
   const nextDeparture = summary.nextDeparture;
 
   return `
-    <div class="admin-kpi-grid">
+    <div class="admin-kpi-grid" tabindex="0">
       ${renderMetric('Horas este mês', `${monthHours.toFixed(1)} h`, `${monthSessions.length} sessão(ões)`, 'tone-green')}
       ${renderMetric('Valor este mês', renderMoney(monthEarnings), `${renderMoney(getHourlyRate(employee))}/h atual`, 'tone-gold')}
       ${renderMetric('Estado', activeSession ? 'A trabalhar' : 'Parado', activeSession ? `Desde ${formatDateTime(activeSession.start)}` : 'Sem horário iniciado')}
@@ -1410,7 +1422,7 @@ function changeCalendarMonth(offset) {
 
 function renderCalendarView() {
   const monthLabel = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' }).format(ui.calendarMonth);
-  const todayKey = formatDateKey(new Date());
+  const todayKey = getPropertyDateKey();
   const days = getCalendarDays(ui.calendarMonth);
   const selectedEntries = state.reservations.filter((reservation) => stayTouchesCalendarDate(reservation.stay, ui.selectedDate));
   const selectedRequests = state.websiteRequests.filter((request) =>
@@ -1690,7 +1702,7 @@ function renderReservationListContents(reservations = getFilteredReservations())
 }
 
 function isPastReservation(reservation) {
-  const todayKey = formatDateKey(new Date());
+  const todayKey = getPropertyDateKey();
   return ['checked_out', 'cancelled', 'no_show'].includes(reservation.status) || reservation.stay?.checkOut < todayKey;
 }
 
@@ -1903,8 +1915,8 @@ function renderCreateReservationForm() {
   const editingReservation = state.reservations.find((reservation) => reservation.id === ui.editingReservationId);
   const editingGuest = editingReservation ? getReservationGuest(editingReservation) : null;
   const draftRequest = editingReservation ? null : getDraftRequest();
-  const today = formatDateKey(new Date());
-  const tomorrow = formatDateKey(new Date(Date.now() + 86400000));
+  const today = getPropertyDateKey();
+  const tomorrow = formatDateKey(addDays(parseDateKey(today), 1));
   const defaults = {
     websiteRequestId: draftRequest?.id || '',
     reservationId: editingReservation?.id || '',
@@ -1954,7 +1966,7 @@ function renderCreateReservationForm() {
       </div>
       ${editingReservation ? `
         <p class="admin-alert admin-alert-success">
-          Está a editar uma reserva existente. As alterações ficam registadas no histórico local do protótipo.
+          Está a editar uma reserva existente. As alterações ficam registadas no histórico.
         </p>
       ` : ''}
       ${draftRequest ? `
@@ -2451,7 +2463,7 @@ function formatSeasonPeriod(season) {
   return `${formatCompactDate(season.startDate)} - ${formatCompactDate(season.endDate)} · datas específicas`;
 }
 
-function isSeasonActiveToday(season, todayKey = formatDateKey(new Date())) {
+function isSeasonActiveToday(season, todayKey = getPropertyDateKey()) {
   if (season.active === false) return false;
 
   if ((season.kind || 'dated') === 'recurring') {
@@ -2464,7 +2476,7 @@ function isSeasonActiveToday(season, todayKey = formatDateKey(new Date())) {
 }
 
 function getActivePricingRule() {
-  const todayKey = formatDateKey(new Date());
+  const todayKey = getPropertyDateKey();
   const datedOverride = (state.pricing.seasons || []).find((season) =>
     (season.kind || 'dated') === 'dated' && isSeasonActiveToday(season, todayKey)
   );
@@ -2683,7 +2695,7 @@ function renderExpensesView() {
   const employeeCosts = state.workSessions.reduce((total, session) => total + getWorkSessionCost(session), 0);
 
   return `
-    <div class="admin-kpi-grid">
+    <div class="admin-kpi-grid" tabindex="0">
       ${renderMetric('Despesas manuais', renderMoney(totalExpenses), `${state.expenses.length} registo(s)`)}
       ${renderMetric('Custos de funcionários', renderMoney(employeeCosts), 'Calculado pelas horas registadas', 'tone-gold')}
     </div>
@@ -2702,7 +2714,7 @@ function renderExpensesView() {
 }
 
 function renderYearMonthPeriodOptions(dateValues, selectedValue, { allLabel = 'Todos os períodos', includeCurrentYear = false } = {}) {
-  const currentYear = formatDateKey(new Date()).slice(0, 4);
+  const currentYear = getPropertyDateKey().slice(0, 4);
   const years = new Set(
     dateValues
       .map((value) => String(value || '').slice(0, 4))
@@ -2805,7 +2817,7 @@ function renderExpenseForm() {
         <fieldset class="admin-form-section">
           <legend>Registo da despesa</legend>
           <div class="admin-form-section-grid">
-            <label class="admin-field"><span>Data</span>${renderAdminDateControl({ name: 'date', value: formatDateInputValue(editingExpense?.date || formatDateKey(new Date())), required: true })}</label>
+            <label class="admin-field"><span>Data</span>${renderAdminDateControl({ name: 'date', value: formatDateInputValue(editingExpense?.date || getPropertyDateKey()), required: true })}</label>
             <label class="admin-field"><span>Categoria</span><select name="category">${Object.entries(EXPENSE_LABELS).map(([value, label]) => renderOption(value, label, editingExpense?.category || 'outros')).join('')}</select></label>
             <label class="admin-field"><span>Valor</span><input name="amount" type="number" min="0" step="0.01" value="${Number(editingExpense?.amount || 0)}" required /></label>
             <label class="admin-field admin-field-full"><span>Descrição</span><input name="description" type="text" value="${escapeHtml(editingExpense?.description || '')}" required /></label>
@@ -2828,7 +2840,7 @@ function renderExpenseForm() {
 
 function getEmployeeHistoryFilters(employeeId) {
   ui.employeeHistoryFilters[employeeId] ||= {
-    period: formatDateKey(new Date()).slice(0, 7),
+    period: getPropertyDateKey().slice(0, 7),
     compensation: 'all',
     task: 'all',
     sort: 'newest'
@@ -2902,7 +2914,7 @@ function renderEmployeeHistory(employee) {
 }
 
 function renderEmployeeCard(employee) {
-  const currentMonth = formatDateKey(new Date()).slice(0, 7);
+  const currentMonth = getPropertyDateKey().slice(0, 7);
   const monthSessions = state.workSessions.filter((session) => session.employeeId === employee.id && session.date.startsWith(currentMonth));
   const monthHours = monthSessions.reduce((total, session) => total + getWorkDurationHours(session), 0);
   const monthEarnings = monthSessions.reduce((total, session) => total + getWorkSessionCost(session), 0);
@@ -2943,7 +2955,7 @@ function renderEmployeeCard(employee) {
               <form class="admin-inline-form" data-form="employee-rate">
                 <input type="hidden" name="employeeId" value="${employee.id}" />
                 <label class="admin-field"><span>Nova taxa/hora</span><input name="rate" type="number" min="0" step="0.01" value="${getHourlyRate(employee)}" /></label>
-                <label class="admin-field"><span>Desde</span>${renderAdminDateControl({ name: 'from', value: formatDateInputValue(formatDateKey(new Date())) })}</label>
+                <label class="admin-field"><span>Desde</span>${renderAdminDateControl({ name: 'from', value: formatDateInputValue(getPropertyDateKey()) })}</label>
                 <button class="button admin-secondary-button admin-small-button" type="submit">${icon('check')} Guardar taxa</button>
               </form>
             </div>
@@ -3024,7 +3036,7 @@ function renderEmployeeWorkCorrectionForm(employee) {
       </div>
       <label class="admin-field">
         <span>Data</span>
-        ${renderAdminDateControl({ name: 'date', value: formatDateInputValue(editingSession?.date || formatDateKey(new Date())), required: true })}
+        ${renderAdminDateControl({ name: 'date', value: formatDateInputValue(editingSession?.date || getPropertyDateKey()), required: true })}
       </label>
       <label class="admin-field">
         <span>Início</span>
@@ -3096,7 +3108,7 @@ function getWorkFormDetails(data, employee) {
 
   const compensationType = String(data.get('compensationType') || getEmployeeDefaultCompensation(employee));
   const dateInput = String(data.get('date') || '').trim();
-  const rateDate = dateInput ? parseAdminDateInput(dateInput, 'Data do trabalho') : formatDateKey(new Date());
+  const rateDate = dateInput ? parseAdminDateInput(dateInput, 'Data do trabalho') : getPropertyDateKey();
 
   return {
     compensationType,
@@ -3139,7 +3151,7 @@ function renderWorkView() {
   const editingOwnSession = state.workSessions.find((session) => session.id === ui.editingWorkSessionId && session.employeeId === employee.id && session.end);
   const monthEarnings = calculateEmployeeEarnings(state, employee.id);
   const monthSessions = state.workSessions
-    .filter((session) => session.employeeId === employee.id && session.date.startsWith(formatDateKey(new Date()).slice(0, 7)))
+    .filter((session) => session.employeeId === employee.id && session.date.startsWith(getPropertyDateKey().slice(0, 7)))
     .sort((a, b) => b.date.localeCompare(a.date));
   const monthHours = monthSessions.reduce((total, session) => total + getWorkDurationHours(session), 0);
   const manualToggleLabel = ui.showManualWorkForm
@@ -3150,7 +3162,7 @@ function renderWorkView() {
     : 'plus';
 
   return `
-    <div class="admin-kpi-grid">
+    <div class="admin-kpi-grid" tabindex="0">
       ${renderMetric('Horas este mês', `${monthHours.toFixed(1)} h`, `${monthSessions.length} sessão(ões)`)}
       ${renderMetric('Ganhos este mês', renderMoney(monthEarnings), `${renderMoney(getHourlyRate(employee))}/h atual`, 'tone-green')}
       ${renderMetric('Estado', activeSession ? 'A trabalhar' : 'Parado', activeSession ? `Desde ${formatDateTime(activeSession.start)}` : 'Sem horário iniciado')}
@@ -3182,7 +3194,7 @@ function renderWorkView() {
           <input type="hidden" name="workSessionId" value="${escapeHtml(editingOwnSession?.id || '')}" />
           <label class="admin-field">
             <span>Data</span>
-            ${renderAdminDateControl({ name: 'date', value: formatDateInputValue(editingOwnSession?.date || formatDateKey(new Date())), required: true })}
+            ${renderAdminDateControl({ name: 'date', value: formatDateInputValue(editingOwnSession?.date || getPropertyDateKey()), required: true })}
           </label>
           <label class="admin-field">
             <span>Início</span>
@@ -3359,14 +3371,14 @@ function renderMessagesView() {
         <div class="admin-panel-heading">
           <div>
             <p class="admin-eyebrow">Rascunho de pedido</p>
-            <h2>${escapeHtml(draft.title)}</h2>
+            <h2 id="admin-draft-message-title">${escapeHtml(draft.title)}</h2>
           </div>
         </div>
         <div class="admin-message-meta">
           <span>${escapeHtml(draft.language)}</span>
           <span>${escapeHtml(draft.email || 'Sem email')}</span>
         </div>
-        <textarea class="admin-message-output">${escapeHtml(draft.text)}</textarea>
+        <textarea class="admin-message-output" aria-labelledby="admin-draft-message-title">${escapeHtml(draft.text)}</textarea>
         ${renderMessageQuickActions({
           copyAction: 'copy-draft-message',
           copyLabel: 'Copiar rascunho',
@@ -3381,7 +3393,7 @@ function renderMessagesView() {
       <div class="admin-panel-heading">
         <div>
           <p class="admin-eyebrow">Comunicação com hóspedes</p>
-          <h2>Mensagem pronta a copiar</h2>
+          <h2 id="admin-generated-message-title">Mensagem pronta a copiar</h2>
         </div>
       </div>
       <form class="admin-form-grid" data-form="message">
@@ -3410,7 +3422,7 @@ function renderMessagesView() {
           <span>${escapeHtml(selectedReservation ? LANGUAGE_LABELS[selectedReservation.preferredLanguage] || selectedReservation.preferredLanguage : LANGUAGE_LABELS[ui.selectedMessageLanguage])}</span>
           <span>${escapeHtml(selectedReservation ? selectedReservation.contact.email || 'Sem email' : 'Sem reserva específica')}</span>
         </div>
-        <textarea class="admin-message-output">${escapeHtml(message)}</textarea>
+        <textarea class="admin-message-output" aria-labelledby="admin-generated-message-title">${escapeHtml(message)}</textarea>
         ${renderMessageQuickActions({
           email: selectedReservation?.contact?.email || '',
           phone: selectedReservation?.contact?.phone || '',
@@ -3461,7 +3473,7 @@ function renderReportsView() {
       <p class="admin-empty">Período ativo: ${escapeHtml(report.range.label)}</p>
     </section>
 
-    <div class="admin-kpi-grid">
+    <div class="admin-kpi-grid" tabindex="0">
       ${renderMetric('Reservas', String(report.reservations.count), `${report.reservations.cancelled} cancelada(s)`)}
       ${renderMetric('Noites reservadas', String(report.reservations.nights), `${report.reservations.occupancyRate}% ocupação estimada`)}
       ${renderMetric('Receita', renderMoney(report.revenue.total), `${renderMoney(report.revenue.averageReservation)} por reserva`, 'tone-gold')}
@@ -3536,7 +3548,7 @@ function renderReportsView() {
 }
 
 function getReportRange() {
-  const now = new Date();
+  const now = parseDateKey(getPropertyDateKey());
   const todayKey = formatDateKey(now);
   const year = now.getFullYear();
   const month = now.getMonth();
@@ -3720,17 +3732,15 @@ function renderSettingsView() {
     <section class="admin-panel admin-collapsible-panel">
       <details class="admin-panel-disclosure">
         <summary>
-          <span><span class="admin-eyebrow">Protótipo</span><strong>Dados e segurança</strong></span>
+          <span><span class="admin-eyebrow">Gestão</span><strong>Dados e segurança</strong></span>
           <span class="admin-source">Avançado</span>
         </summary>
         <div class="admin-note-list">
-          <p><strong>Admin em português:</strong> esta área não usa os ficheiros públicos de i18n.</p>
-          <p><strong>Dados:</strong> a UI fala com uma camada de repositório. Neste protótipo, o repositório usa localStorage; em produção, deve ser trocado por APIs autenticadas.</p>
-          <p><strong>Segurança:</strong> não coloque dados reais, documentos de identificação ou informação financeira sensível neste modo local.</p>
+          <p>Os dados exportados podem conter informação pessoal. Guarde-os num local seguro e partilhe-os apenas com pessoas autorizadas.</p>
         </div>
         <div class="admin-button-row">
           ${can(currentUser, 'data:export') ? `<button class="button admin-secondary-button" type="button" data-action="export-data">${icon('download')} Exportar dados JSON</button>` : ''}
-          ${can(currentUser, 'data:reset') ? `<button class="button admin-danger-button" type="button" data-action="reset-demo">${icon('trash')} Repor dados de demonstração</button>` : ''}
+          ${currentUser.role === 'dev' && can(currentUser, 'data:reset') ? `<button class="button admin-danger-button" type="button" data-action="reset-demo">${icon('trash')} Repor dados de demonstração</button>` : ''}
         </div>
       </details>
     </section>
@@ -4600,7 +4610,7 @@ async function handleEmployeeRateSubmit(form) {
   const data = new FormData(form);
   const employee = state.employees.find((candidate) => candidate.id === data.get('employeeId'));
   if (!employee) return;
-  const from = parseAdminDateInput(data.get('from') || formatDateInputValue(formatDateKey(new Date())), 'Data da taxa');
+  const from = parseAdminDateInput(data.get('from') || formatDateInputValue(getPropertyDateKey()), 'Data da taxa');
   employee.hourlyRates.push({
     from,
     rate: Math.max(0, Number(data.get('rate') || 0))
@@ -4753,7 +4763,7 @@ async function handleStartWork(form) {
   }
 
   const now = new Date();
-  const date = formatDateKey(now);
+  const date = getPropertyDateKey(now);
   const workDetails = getWorkFormDetails(new FormData(form), employee);
   state.workSessions.unshift({
     id: makeId('WORK', state.workSessions),
@@ -4887,7 +4897,7 @@ function toggleEmployeeDetails(employeeId) {
   renderApp();
 }
 
-function resetEmployeeHistoryFilters(employeeId, period = formatDateKey(new Date()).slice(0, 7)) {
+function resetEmployeeHistoryFilters(employeeId, period = getPropertyDateKey().slice(0, 7)) {
   ui.employeeHistoryFilters[employeeId] = {
     period,
     compensation: 'all',
@@ -5073,7 +5083,7 @@ function openNativeDatePicker(button) {
   const pickerInput = control?.querySelector('[data-date-picker]');
   if (!(pickerInput instanceof HTMLInputElement)) return;
 
-  pickerInput.value = getDatePickerValueFromText(textInput?.value || '') || formatDateKey(new Date());
+  pickerInput.value = getDatePickerValueFromText(textInput?.value || '') || getPropertyDateKey();
 
   if (typeof pickerInput.showPicker === 'function') {
     try {
@@ -5369,14 +5379,9 @@ function exportData() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = `refugio-admin-${formatDateKey(new Date())}.json`;
+  link.download = `refugio-admin-${getPropertyDateKey()}.json`;
   link.click();
   URL.revokeObjectURL(link.href);
-}
-
-function csvEscape(value) {
-  const text = String(value ?? '');
-  return /[",\n;]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 function downloadCsv(filename, rows) {
@@ -5392,7 +5397,7 @@ function downloadCsv(filename, rows) {
 function exportReport(type) {
   requirePermission(currentUser, 'reports:view');
   const report = buildReportData();
-  const suffix = `${formatDateKey(new Date())}.csv`;
+  const suffix = `${getPropertyDateKey()}.csv`;
 
   if (type === 'reservations') {
     downloadCsv(`refugio-reservas-${suffix}`, [
@@ -5516,6 +5521,7 @@ function resetViewUi(viewId) {
 async function handleClick(event) {
   const target = event.target.closest('[data-action]');
   if (!target) return;
+  if (!sessionIsCurrent()) return;
 
   ui.notice = '';
   const action = target.dataset.action;
@@ -5791,7 +5797,7 @@ async function handleClick(event) {
     }
 
     if (action === 'calendar-today') {
-      const today = new Date();
+      const today = parseDateKey(getPropertyDateKey());
       ui.selectedDate = formatDateKey(today);
       ui.calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
       renderApp();
@@ -5853,6 +5859,7 @@ async function handleSubmit(event) {
   const form = event.target.closest('form[data-form]');
   if (!form) return;
   event.preventDefault();
+  if (form.dataset.form !== 'login' && !sessionIsCurrent()) return;
   ui.notice = '';
 
   try {
@@ -6024,4 +6031,8 @@ initCustomSelects();
 initAdminPwa(() => {
   if (currentUser && state) renderApp();
 });
-loadSessionAndState();
+try {
+  await loadSessionAndState();
+} catch (error) {
+  renderLogin(error.message);
+}

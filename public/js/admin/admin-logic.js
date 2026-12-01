@@ -1,5 +1,6 @@
-import { addDays, formatDateKey, parseDateKey } from './admin-seed.js';
-import { diffCalendarDays, monthDayOrdinal } from '../utils/date.js';
+import { addDays, diffCalendarDays, formatDateKey, getPropertyDateKey, monthDayOrdinal, parseDateKey } from '../utils/date.js';
+import { getEffectivePricesForDate, getGroupDiscount } from '../services/pricing-promotions.js';
+import { BLOCKING_RESERVATION_STATUSES } from '../services/booking-rules.js';
 import { SITE_CONFIG } from '../config/site-config.js';
 import { normalizeAddress } from '../utils/countries.js';
 
@@ -68,7 +69,6 @@ export const WORK_TASK_LABELS = {
   other: 'Outro'
 };
 
-const BLOCKING_STATUSES = new Set(['awaiting_payment', 'confirmed', 'checked_in']);
 
 const REQUEST_COMMENT_LABELS = {
   pt: {
@@ -222,7 +222,8 @@ export function diffNights(checkIn, checkOut) {
 }
 
 export function dateRangeOverlaps(aStart, aEnd, bStart, bEnd) {
-  return parseDateKey(aStart) < parseDateKey(bEnd) && parseDateKey(aEnd) > parseDateKey(bStart);
+  if (![aStart, aEnd, bStart, bEnd].every((value) => parseDateKey(value))) return false;
+  return aStart < aEnd && bStart < bEnd && aStart < bEnd && aEnd > bStart;
 }
 
 export function reservationTouchesDate(reservation, dateKey) {
@@ -244,37 +245,16 @@ function eachNightDateKey(checkIn, checkOut) {
   return dates;
 }
 
-function seasonTouchesDate(season, dateKey) {
-  if (!dateKey) return false;
-  if (season?.active === false) return false;
-
-  if ((season?.kind || 'dated') === 'recurring') {
-    const date = parseDateKey(dateKey);
-    if (!date || Number.isNaN(date.getTime())) return false;
-    const todayOrdinal = monthDayOrdinal(`${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`);
-    const start = monthDayOrdinal(season.startMonthDay);
-    const end = monthDayOrdinal(season.endMonthDay);
-    if (!start || !end) return false;
-    return start <= end
-      ? todayOrdinal >= start && todayOrdinal <= end
-      : todayOrdinal >= start || todayOrdinal <= end;
-  }
-
-  return Boolean(season?.startDate && season?.endDate && season.startDate <= dateKey && season.endDate >= dateKey);
-}
-
-function getPricingRuleForDate(state, dateKey) {
-  if (!dateKey) return null;
-  const seasons = state?.pricing?.seasons || [];
-  const datedOverride = seasons.find((season) => (season.kind || 'dated') === 'dated' && seasonTouchesDate(season, dateKey));
-  const recurringSeason = seasons.find((season) => season.kind === 'recurring' && seasonTouchesDate(season, dateKey));
-  return datedOverride || recurringSeason || null;
+function getReservationNightlyPrices(state, dateKey, fallbackPricing) {
+  return getEffectivePricesForDate({
+    ...state?.pricing,
+    adultNight: fallbackPricing.adultNight ?? state?.pricing?.adultNight,
+    childNight: fallbackPricing.childNight ?? state?.pricing?.childNight
+  }, dateKey);
 }
 
 function getNightlyAccommodationValue(dateKey, adults, children, state, fallbackPricing = {}) {
-  const rule = getPricingRuleForDate(state, dateKey);
-  const adultNight = Number(rule?.adultNight ?? fallbackPricing.adultNight ?? state?.pricing?.adultNight ?? 0);
-  const childNight = Number(rule?.childNight ?? fallbackPricing.childNight ?? state?.pricing?.childNight ?? 0);
+  const { adultNight, childNight } = getReservationNightlyPrices(state, dateKey, fallbackPricing);
   const minimumPaidAdults = Number(fallbackPricing.minimumPaidAdults ?? state?.pricing?.minimumPaidAdults ?? 2);
   const paidAdults = adults > 0 ? Math.max(Math.max(0, adults), minimumPaidAdults) : 0;
 
@@ -282,9 +262,7 @@ function getNightlyAccommodationValue(dateKey, adults, children, state, fallback
 }
 
 function getNightlyAdditionalGuestValue(dateKey, adults, children, state, fallbackPricing = {}) {
-  const rule = getPricingRuleForDate(state, dateKey);
-  const adultNight = Number(rule?.adultNight ?? fallbackPricing.adultNight ?? state?.pricing?.adultNight ?? 0);
-  const childNight = Number(rule?.childNight ?? fallbackPricing.childNight ?? state?.pricing?.childNight ?? 0);
+  const { adultNight, childNight } = getReservationNightlyPrices(state, dateKey, fallbackPricing);
   return (Math.max(0, adults) * adultNight) + (Math.max(0, children) * childNight);
 }
 
@@ -333,7 +311,7 @@ export function calculateReservationTotals(reservation, state) {
   const nights = diffNights(reservation.stay.checkIn, reservation.stay.checkOut);
   const adults = Number(reservation.guests?.adults || 0);
   const children = Number(reservation.guests?.children || 0);
-  const bikeDay = Number(reservation.pricing?.bikeDay || state.pricing.bikeDay);
+  const bikeDay = Number(reservation.pricing?.bikeDay ?? state.pricing.bikeDay ?? 0);
   const bikeUnits = Number(reservation.extras?.bikes?.count || 0) * Number(reservation.extras?.bikes?.days || 0);
   const nightDates = eachNightDateKey(reservation.stay.checkIn, reservation.stay.checkOut);
   const baseAccommodation = nightDates.length
@@ -344,10 +322,7 @@ export function calculateReservationTotals(reservation, state) {
   const accommodation = baseAccommodation + extraGuests;
   const services = bikeUnits * bikeDay;
   const guestCount = adults + children;
-  const groupDiscountPerNight = [...(state.pricing.groupDiscounts || [])]
-    .filter((discount) => discount.active !== false && guestCount >= Number(discount.minGuests || 0))
-    .sort((a, b) => Number(b.minGuests || 0) - Number(a.minGuests || 0))[0]?.amountPerNight || 0;
-  const groupDiscount = Math.min(accommodation, Math.max(0, Number(groupDiscountPerNight)) * nights);
+  const groupDiscount = getGroupDiscount(state.pricing, guestCount, nights, accommodation);
   const discountType = reservation.pricing?.discountType || (Number(reservation.pricing?.discountAmount || 0) > 0 ? 'amount' : 'percentage');
   const manualDiscount = discountType === 'amount'
     ? Math.max(0, Number(reservation.pricing?.discountAmount || 0))
@@ -363,7 +338,7 @@ export function calculateReservationTotals(reservation, state) {
 export function findReservationConflicts(state, candidate, ignoreId = '') {
   return state.reservations.filter((reservation) =>
     reservation.id !== ignoreId &&
-    BLOCKING_STATUSES.has(reservation.status) &&
+    BLOCKING_RESERVATION_STATUSES.has(reservation.status) &&
     dateRangeOverlaps(candidate.stay.checkIn, candidate.stay.checkOut, reservation.stay.checkIn, reservation.stay.checkOut)
   );
 }
@@ -377,8 +352,20 @@ export function getGuestCount(reservation) {
 
 export function makeId(prefix, collection) {
   const year = new Date().getFullYear();
-  const count = collection.length + 1;
+  const stem = `${prefix}-${year}-`;
+  const count = collection.reduce((maximum, item) => {
+    const suffix = String(item.id || '').startsWith(stem) ? String(item.id).slice(stem.length) : '';
+    return /^\d+$/.test(suffix) ? Math.max(maximum, Number(suffix)) : maximum;
+  }, 0) + 1;
   return `${prefix}-${year}-${String(count).padStart(4, '0')}`;
+}
+
+export function csvEscape(value) {
+  let text = String(value ?? '');
+  // These reports are opened in spreadsheets; a quoted cell can still be a formula.
+  const formulaLike = typeof value === 'string' && /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]|^[\t\r\n]/u.test(text);
+  if (formulaLike) text = `\t${text}`;
+  return formulaLike || /[",\r\n;]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 export function getOrCreateGuest(state, contact, preferredLanguage = 'pt', address = {}) {
@@ -443,7 +430,7 @@ export function getDefaultMessageTemplateId(catalog = {}) {
   return templates[0]?.id || '';
 }
 
-export function getMessageTemplate(catalog = {}, templateKey = '') {
+function getMessageTemplate(catalog = {}, templateKey = '') {
   const templates = getMessageTemplates(catalog);
   return templates.find((template) => template.id === templateKey) || templates.find((template) => template.id === getDefaultMessageTemplateId(catalog)) || templates[0] || null;
 }
@@ -487,7 +474,7 @@ function hasCustomStayTime(value, fallback) {
 }
 
 function isTomorrow(dateKey) {
-  return dateKey === formatDateKey(addDays(new Date(), 1));
+  return dateKey === formatDateKey(addDays(parseDateKey(getPropertyDateKey()), 1));
 }
 
 function hasSecurityDepositHandled(reservation) {
@@ -502,7 +489,7 @@ function getDepositSourceMention(reservation, language = 'pt', catalog = {}) {
 
 function getDepositReminderLine(reservation, state, language = 'pt', catalog = {}) {
   if (hasSecurityDepositHandled(reservation)) return '';
-  const amount = `${Number(state?.pricing?.securityDeposit || 200)}€`;
+  const amount = `${Number(state?.pricing?.securityDeposit ?? 200)}€`;
   return getMessageSnippet(catalog, 'depositReminder', language, {
     amount,
     sourceDepositMention: getDepositSourceMention(reservation, language, catalog)
@@ -650,7 +637,7 @@ export function getEmployeeForUser(state, user) {
   return state.employees.find((employee) => employee.userId === user.id);
 }
 
-export function getHourlyRate(employee, dateKey = formatDateKey(new Date())) {
+export function getHourlyRate(employee, dateKey = getPropertyDateKey()) {
   const rates = [...(employee.hourlyRates || [])]
     .filter((rate) => rate.from <= dateKey)
     .sort((a, b) => a.from.localeCompare(b.from));
@@ -669,14 +656,14 @@ export function getWorkSessionCost(session) {
   return getWorkDurationHours(session) * Number(session.rateSnapshot || 0);
 }
 
-export function calculateEmployeeEarnings(state, employeeId, monthKey = formatDateKey(new Date()).slice(0, 7)) {
+export function calculateEmployeeEarnings(state, employeeId, monthKey = getPropertyDateKey().slice(0, 7)) {
   return state.workSessions
     .filter((session) => session.employeeId === employeeId && session.date.startsWith(monthKey))
     .reduce((total, session) => total + getWorkSessionCost(session), 0);
 }
 
 export function summarizeDashboard(state) {
-  const todayKey = formatDateKey(new Date());
+  const todayKey = getPropertyDateKey();
   const activeReservations = state.reservations.filter((reservation) =>
     ['confirmed', 'checked_in'].includes(reservation.status) &&
     reservation.stay.checkIn <= todayKey &&

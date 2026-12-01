@@ -19,22 +19,14 @@
   admin permissions, or other reservations to the guest page.
 */
 
-export const ADMIN_GUEST_STAY_STORAGE_KEY = 'refugio-admin-prototype-state-v1';
+import { getPropertyDateKey } from '../utils/date.js';
+import { ADMIN_STORAGE_KEY } from './prototype-storage.js';
 
 const ACTIVE_STAY_STATUSES = new Set(['confirmed', 'checked_in']);
 
-function formatLocalDateKey(date = new Date()) {
-  const local = new Date(date);
-  local.setHours(0, 0, 0, 0);
-  const year = local.getFullYear();
-  const month = String(local.getMonth() + 1).padStart(2, '0');
-  const day = String(local.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 function readAdminPrototypeState() {
   try {
-    const raw = localStorage.getItem(ADMIN_GUEST_STAY_STORAGE_KEY);
+    const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
     if (!raw) return null;
 
     const state = JSON.parse(raw);
@@ -164,7 +156,7 @@ export async function loadGuestStayContext() {
     };
   }
 
-  const todayKey = formatLocalDateKey();
+  const todayKey = getPropertyDateKey();
   const reservation = getCurrentReservation(state, todayKey);
 
   if (!reservation) {
@@ -190,7 +182,7 @@ export function subscribeToGuestStayUpdates(callback) {
   if (typeof callback !== 'function') return () => {};
 
   const listener = (event) => {
-    if (event.key !== ADMIN_GUEST_STAY_STORAGE_KEY) return;
+    if (event.key !== ADMIN_STORAGE_KEY) return;
     callback();
   };
 
