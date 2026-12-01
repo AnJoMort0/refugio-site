@@ -1,6 +1,6 @@
 # Production Migration and Deployment
 
-Last reviewed: 2026-08-30
+Audit implementation addendum: 2026-12-01. The backend migration below remains a plan.
 
 ## Purpose
 
@@ -8,13 +8,15 @@ The current project is an **owner-approved browser-only prototype already publis
 
 The design/workflow review stage is therefore complete. This document starts from that approved prototype and describes the lowest-cost practical route to a real production system while preserving the existing UI and replacing infrastructure in controlled stages. A separate private prototype-review deployment is not required.
 
+The current static build is `npm run build`, producing ignored `dist/` from structural source pages and i18n. Wrangler now serves that directory. `html_handling = "none"` preserves established `.html` URLs and PWA paths; the static `_redirects` file sends `/` to `/index.html`. Headers/redirects are mirrored by the local preview. Hosting behavior still needs isolated staging verification; no deployment was performed during the audit.
+
 ## Recommended low-cost stack
 
 | Need | Recommended service | Why |
 | --- | --- | --- |
 | Independent recovery identity | Proton Mail Free | Business-controlled recovery/billing mailbox remains usable even if `YOUR_DOMAIN`, DNS, or Cloudflare has a problem |
 | Shared infrastructure credentials | Bitwarden Free Organization initially | Two individual users (designated owner + developer) can share business-owned break-glass credentials without sharing a password-manager login |
-| Static pages and API | Cloudflare Workers with Static Assets | One deployment for `public/` plus API routes; edge caching; custom 404 support |
+| Static pages and API | Cloudflare Workers with Static Assets | Build `public/` sources into `dist/`, then deploy generated assets plus future API routes; custom 404 support |
 | Relational business data | Cloudflare D1 | Reservations, guests, prices, services, consent, staff, expenses, work, and audit need relational constraints plus atomic writes |
 | Admin perimeter | Cloudflare Access | Individual identities can protect `/admin.html` and `/api/admin/*` before application role checks |
 | Public-form protection | Cloudflare Turnstile | Server-validated bot protection without a traditional CAPTCHA |
@@ -260,7 +262,7 @@ Keep a generic no-token QR page useful for non-personal property information.
 
 The approved GitHub Pages deployment is only the static prototype/reference. The production target is Cloudflare Workers so the same static interface and the new API can share the required production boundary. There is no need to reproduce the current prototype on a separate private Worker first.
 
-`wrangler.toml` uses the `public/` directory as Worker static assets and `not_found_handling = "404-page"`. Once API code exists, add a Worker entry point. For explicit API-first routing, give the assets a binding and set `run_worker_first = ["/api/*"]`; the Worker can then handle `/api/*` while other requests continue to use static assets. Do not advance `compatibility_date` merely because the calendar moved: update it deliberately and test the resulting runtime changes.
+`wrangler.toml` uses the generated `dist/` directory as Worker static assets and `not_found_handling = "404-page"`. Run `npm run build` after source changes. Once API code exists, add a Worker entry point. For explicit API-first routing, give the assets a binding and set `run_worker_first = ["/api/*"]`; the Worker can then handle `/api/*` while other requests continue to use static assets. Do not advance `compatibility_date` merely because the calendar moved: update it deliberately and test the resulting runtime changes.
 
 Before creating D1 or R2, make the data-residency decision. If the legal/privacy decision is to guarantee EU storage/processing for these resources, create them with `--jurisdiction eu`; jurisdiction cannot be added or changed later. A location such as `weur` is only a best-effort placement hint, not a residency guarantee. D1/R2 jurisdiction does not by itself make the entire application EU-only: separately review where Worker request processing, logs, Access identity data, email delivery, analytics, and any other providers process data.
 

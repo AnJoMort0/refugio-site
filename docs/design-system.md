@@ -56,7 +56,7 @@ Maintain strong text contrast and avoid allowing a single green, beige, brown, o
 ## Public responsive behaviour
 
 - Header, menu, language control, floating WhatsApp, and booking action respect safe-area insets.
-- The page must not horizontally scroll at 360px or wider.
+- The page must not horizontally scroll at 320px or wider.
 - Footer groups address/contact, social/review, and legal/credit information with tighter mobile spacing.
 - Desktop carousels expose faded edge controls on hover/focus; touch devices use swipe/scroll.
 - Mobile gallery lightbox uses swipe at base zoom and pan while zoomed.
@@ -72,6 +72,7 @@ Maintain strong text contrast and avoid allowing a single green, beige, brown, o
 ## Internationalisation
 
 - Public HTML is structural and contains no Portuguese fallback copy.
+- Edit public copy only in the locale files; `npm run build` renders initial content into ignored `dist/` without modifying source HTML.
 - `public/locales/pt.json` determines public locale schema and ordering.
 - EN/FR/ES use the exact same key paths.
 - `messages.json` contains all admin guest-message translations in one catalogue.

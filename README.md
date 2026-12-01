@@ -16,31 +16,42 @@ The admin data and login are demonstrations stored in the current browser's `loc
 
 ## Run locally
 
-Install Node.js, then run:
+Use Node.js 22.12 or later and the checked-in npm lockfile:
 
 ```powershell
-npm install
+npm ci
 npm run dev
 ```
 
-The project is static, so any local HTTP server rooted at `public/` also works:
+`dev` serves structural source HTML from `public/`; translations load from the locale files. To review the generated website with its initial content and metadata already rendered:
 
 ```powershell
-python -m http.server 3000 --directory public
+npm run build
+npm run preview
 ```
 
 Open `http://127.0.0.1:3000/`. The administration prototype is at `/admin.html`.
+
+The build copies assets and derives initial HTML from the existing catalogue into ignored `dist/`. It never writes translated text into source HTML. Edit copy only in `public/locales/*.json`; rebuild the preview after changing source. Cloudflare's static asset directory is `dist/`. No deployment is performed by these commands.
 
 ## Quality commands
 
 ```powershell
 npm run check
+npm test
+npm run build
+npm run test:e2e
 npm run locales:sync
 npm run gallery:manifest
+npm run images:optimize
+npm run qa:audit
 npm run qa:capture -- --url=http://127.0.0.1:3000/index.html --output=temp/home.png --width=390 --height=844 --locale=pt
 ```
 
 - `check` validates JavaScript, JSON, page assets, locale parity, supported languages, translation references, message templates, gallery data, and admin PWA integrity.
+- `test` exercises dates, pricing, gifts, conflicts, storage recovery, session validation, CSV safety and HTTP security. `test:e2e` starts the built preview on port 3002 and checks Chromium, Firefox and WebKit; install their binaries with `npx playwright install` if not already present.
+- `images:optimize` uses the existing Playwright browser codec and a running local server (default port 3000) to regenerate the guide's WebP derivatives and metadata. Original JPEGs remain fallbacks.
+- `qa:audit` captures page screenshots, axe findings and local load measurements from a running built preview; set `AUDIT_URL` if its port is not 3000. Evidence is written under ignored `temp/audit/after/`.
 - `locales:sync` makes EN/FR/ES follow the structure and ordering of PT. It removes translations whose Portuguese key was deleted and stops if a new key still needs translation.
 - `gallery:manifest` rebuilds the image manifest.
 - `qa:capture` creates a repeatable Edge/CDP screenshot and reports viewport overflow metrics. Add `--admin --view=calendar` for an authenticated admin view.
@@ -53,7 +64,7 @@ npm run qa:capture -- --url=http://127.0.0.1:3000/index.html --output=temp/home.
 - `public/js/config/site-config.js` centralises address, maps, public contact details, social links, creator credit, hosts, Wi-Fi, and guest-stay map links.
 - `public/assets/images/manifest.json` drives the gallery.
 
-Deleting a key from `pt.json` means deleting that content from the public product. Page HTML and public scripts must not contain Portuguese fallback copy that could bring it back.
+Deleting a key from `pt.json` means deleting that content from the public product. Source page HTML must contain empty translation hooks and attributes. Public scripts must not contain Portuguese fallback copy that could bring deleted content back. The one exception is a minimal fatal locale-loading error in `js/main.js`, needed when the translation service itself cannot load. Never edit or commit generated `dist/` pages.
 
 ## Repository map
 
@@ -85,6 +96,9 @@ Tracked design experiments live under `docs/design-explorations/`; `temp/` is re
 - [Beginner step-by-step deployment guide](docs/deployment-beginner-guide.md)
 - [Owner and employee workflows](docs/owner-workflow.md)
 - [Admin architecture](docs/admin-architecture.md)
+- [All simulated backends and replacement contracts](docs/prototype-backends.md)
+- [Production readiness audit](docs/audit/production-readiness.md)
+- [Remediation and verification results](docs/audit/remediation-report.md)
 - [Design system](docs/design-system.md)
 
 ## Production boundary

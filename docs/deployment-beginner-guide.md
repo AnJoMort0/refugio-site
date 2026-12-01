@@ -347,6 +347,8 @@ Confirm that the project uses a locally pinned Wrangler version (Cloudflare's re
 ```powershell
 npx wrangler --version
 npm run check
+npm test
+npm run build
 ```
 
 If Wrangler is not listed in the project's development dependencies, add the current Wrangler v4 release with `npm install -D --save-exact wrangler@4`, rerun the checks, and commit the `package.json`/lockfile change.
@@ -758,7 +760,7 @@ For the beginner setup, automate production first and keep staging deployments m
 2. Open the **production environment Worker** in Cloudflare and go to **Settings > Builds**.
 3. Connect the private GitHub repository and allow Cloudflare access only to the required repository.
 4. Set `main` as the production branch.
-5. Set the build command to run the required project checks (for example `npm run check`, plus any real build command if the project later has one).
+5. Set the build command to `npm run check && npm test && npm run build`. Source HTML stays structural; `dist/` is the generated static asset directory in `wrangler.toml`.
 6. Set the production deploy command to `npx wrangler deploy --env production`.
 7. Initially leave **non-production branch builds disabled** on the production Worker. Continue deploying staging manually with `npx wrangler deploy --env staging` after local checks.
 8. Make a harmless tested change, merge it to `main`, and verify that the build deploys only the production environment and uses the production bindings.
