@@ -25,6 +25,9 @@ test('enlarged text keeps public controls and content within the viewport', asyn
       if (width < 1120) {
         await page.locator('.nav-toggle').click();
         await expect(page.locator('.site-nav')).toBeVisible();
+        // Visibility can precede the reveal's final frame, even at reduced motion's 1 ms.
+        await page.locator('.site-nav').evaluate(element =>
+          Promise.all(element.getAnimations().map(animation => animation.finished)));
         const header = await page.locator('.site-header').boundingBox();
         const menu = await page.locator('.site-nav').boundingBox();
         expect(menu.y).toBeGreaterThanOrEqual(header.y + header.height - 1);

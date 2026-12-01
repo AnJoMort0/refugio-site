@@ -73,6 +73,26 @@ The measurement command used cached Lighthouse 13.6 with `CHROME_PATH` pointing 
 
 ## Verification record
 
+### Targeted CI timing correction — 1 December 2026
+
+Run `46679531032` failed Chromium's enlarged-text menu geometry assertion (77/78
+passed). Its trace identifies `qr.html` at 768 px. A controlled local reproduction
+with rendered 200% text matched its exact geometry: header bottom 207.125 px,
+menu top 198.125 px at `menu-reveal` time zero, then 206.125 px when finished.
+The reduced-motion animation still lasts 1 ms; visibility does not imply its
+final transform has rendered. This confirms premature test measurement, not
+incorrect final header positioning.
+
+Only `tests/text-scale.spec.mjs` changes: await the menu's native animation
+completion promises before the existing unchanged geometry assertion. No sleeps,
+extra tolerance, retries, skipped cases or application/CSS changes were added.
+Local verification passes: Chromium once, five Chromium repetitions, all three
+engines, six existing layout/navigation cases, checker, 27 behavioural tests and
+build. The installed motion guidance was checked; no application motion change
+was needed. The dedicated `fix(test): wait for navigation reveal before measuring`
+commit contains this correction; its hash and remote run result will be recorded
+after push. Remote Linux verification is pending at this entry's creation.
+
 ### Final acceptance closure — 1 December 2026
 
 The final accepted working tree passes `npm run check`, all **27** behavioural
