@@ -1,6 +1,8 @@
 # Beginner Deployment Guide
 
-Last reviewed: 2026-08-30
+Last revised: 2026-11-29
+
+Review scope: full-guide editorial and security review, with targeted checks of current official provider documentation. Dashboard steps and commands have not been executed against the actual project or accounts. The companion deployment.md and source code were not supplied. Follow the linked official references if the interface differs.
 
 This guide starts from the **owner-approved static prototype already hosted on GitHub Pages** and takes it to a real production system. It assumes no production domain, Cloudflare backend, database, authentication, or deployment experience yet. Follow it in order. Keep [`deployment.md`](./deployment.md) open as the technical companion; that document explains the architecture, while this one explains what to click, type, check, and record.
 
@@ -37,6 +39,14 @@ Use these services unless a later business decision changes the architecture:
 | Incoming customer mail | Cloudflare Email Routing to an existing monitored mailbox, or a paid mailbox provider | O Refúgio owners |
 
 Cloudflare Workers, D1, R2, Access, Turnstile, Proton Mail, Bitwarden, and Resend all have useful free tiers for this small project, but prices and limits change. As of this review, Proton Mail Free provides one free mailbox and up to 1 GB of Mail storage after its starter actions; Bitwarden Free Organizations support secure sharing between two users; Workers Free allows 100,000 Worker requests per day; the Zero Trust Free plan is intended for teams under 50 users; and Resend Free allows 3,000 emails per month with a 100-per-day limit and currently up to three verified domains. Check provider pricing and limits again immediately before launch. The domain is the main unavoidable recurring purchase; a paid mailbox may also be needed later if staff must manually send as `@YOUR_DOMAIN`.
+
+### 2.1 Keep costs and maintenance low
+
+Use the managed services already selected rather than adding a VPS, Docker server, separate database host, paid authentication service or another frontend framework. Keep manual deployments until staging and recovery are proven. Do not enable optional paid products or automatic overages without owner approval.
+
+The target is zero recurring infrastructure subscription cost at low usage, plus domain renewal. Free tiers are not a guarantee of uptime or zero charges. R2 Standard has a monthly free allowance (10 GB-month storage, 1 million Class A and 10 million Class B operations), but usage beyond it is billable. Enable billing notifications where available; alerts are not hard spending caps. Only activate R2 if approved functionality actually requires files. Use the existing monitored mailbox for replies rather than adding a mailbox subscription prematurely. Review Workers CPU limits and email quotas with real staging tests. Upgrade only when measured usage or a required feature justifies it.
+
+Current references: [Bitwarden plans](https://bitwarden.com/help/password-manager-plans/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Resend pricing](https://resend.com/pricing), [Zero Trust plans](https://www.cloudflare.com/plans/zero-trust-services/).
 
 ## 3. Words used in this guide
 
@@ -130,19 +140,21 @@ Use **Bitwarden Free** as the initial shared credential system. Bitwarden's free
 
 Now create the business-owned shared area inside Bitwarden. Organization-owned items are separate from each person's private Bitwarden items.
 
-1. In Bitwarden Web Vault, the primary owner or developer selects **New organization**.
+1. Confirm both individual accounts are on the same Bitwarden server region. Use [EU Web Vault](https://vault.bitwarden.eu/) for new accounts if preferred; existing matching US accounts do not need migration. Sign in as the primary owner, preferably, and select **New organization** in the Web Vault. Do not start a paid trial.
 2. Give it a clear business name related to the property. Record that organization name in the deployment record.
 3. Choose the **Free** organization plan.
 4. For the billing/contact email at this first moment, use the primary owner's controlled email. After the independent business recovery mailbox is created in Section 5.3, change the Organization billing/contact email to `BUSINESS_RECOVERY_EMAIL` if Bitwarden allows it in the current settings.
-5. Invite the other Bitwarden user.
-6. Complete Bitwarden's full **Invite > Accept > Confirm** process. Merely sending the invitation is not enough.
+5. Open the organization Admin Console, then **Members**, and invite the other Bitwarden user with the Owner role.
+6. Complete Bitwarden's full **Invite > Accept > Confirm** process. The invited user accepts promptly; the inviting owner verifies the fingerprint phrase with the other user through an independent channel and confirms membership in the Admin Console.
 7. Give both users the Organization **Owner** role so the developer is not the sole controller and the owner is not dependent on the developer.
-8. Create a collection named `Infrastructure`.
-9. Move the temporary `O Refúgio website deployment record` from Section 4 into a secure note inside this collection.
+8. Rename the Default Collection to `Infrastructure`, or create that collection if needed. Free organizations allow two collections total; one is sufficient here.
+9. Create a Secure Note named `O Refúgio website deployment record`. In Ownership, select the organization (not your individual vault), select `Infrastructure`, copy the temporary record and save.
 10. Confirm both users can open that secure note.
 11. Securely destroy/delete the temporary paper/digital copy from Section 4 once the shared-vault copy is verified. If the temporary record was on paper and contains only non-secret placeholders, it may instead remain as part of the owner emergency folder.
 12. From now on, store shared break-glass/provider credentials and account-recovery notes in this collection.
 13. Do not use Bitwarden as a substitute for runtime secret stores: Worker/API secrets still belong in Cloudflare secrets or the relevant provider's secret facility, never in source code.
+
+Free accounts do not include emergency access or administrative master-password recovery. Keep each owner's master-password recovery material and two-step recovery code independently accessible offline. A two-step recovery code does not reset a forgotten master password.
 
 The Free Organization is intentionally limited to two live users. If three or more family members later need direct live access to the shared vault, upgrade to a Bitwarden plan that supports them. **Do not work around the two-user limit by sharing a Bitwarden user's login.**
 
@@ -191,12 +203,13 @@ The recovery mailbox is a high-value account because it can reset other services
 1. In Proton, open **Settings > All settings > Account and password**.
 2. Enable two-factor authentication. Proton supports authenticator-app 2FA on Free plans.
 3. Pair the primary owner's authenticator device.
-4. Add the developer's authenticator device as another supported 2FA device. Proton supports multiple 2FA devices. Do not photograph or permanently save the setup QR code.
+4. Prefer owner-controlled 2FA and individual provider logins for the developer. If emergency developer access to this single mailbox is genuinely necessary, verify Proton’s current supported enrollment and account terms before configuring it. Do not photograph or retain the setup QR code. Keep the owner independently able to sign in.
 5. Proton will provide one-time 2FA recovery codes. Print or carefully write a copy and place it in a sealed envelope or other secure owner-controlled physical location.
 6. Create a second sealed/offline copy only if the family has a genuinely separate secure location. Do **not** make the Bitwarden vault the only home of the Proton 2FA recovery codes, because the Proton password is already stored in that vault.
 7. Tell the secondary owner where the emergency recovery material is kept. The secondary owner does not need to use Proton, GitHub, or Cloudflare routinely.
 8. In the Bitwarden deployment record, write only the **location/status** of the recovery codes, not necessarily the codes themselves.
 9. If the family later purchases physical FIDO2/security keys, Proton can register multiple keys. Keeping one with the primary owner and another in a separate emergency location is a stronger optional setup.
+9a. Configure account recovery and encrypted-data recovery separately from 2FA. Enable the recovery phrase if available, store it securely offline, and configure an independent owner-controlled recovery method. Do not make the Proton account and Bitwarden vault mutually dependent for recovery. Review [Proton recovery methods](https://proton.me/support/set-account-recovery-methods).
 10. Test a normal Proton sign-in from a private/incognito browser: enter the password and then complete 2FA. Do not consume a recovery code during the test.
 
 Official references: [Proton two-factor authentication](https://proton.me/support/two-factor-authentication-2fa) and [security keys](https://proton.me/support/2fa-security-key).
@@ -222,7 +235,7 @@ Before buying the domain, verify the ownership model works in practice:
 
 1. The primary owner opens Bitwarden on their own device and confirms they can see the `Infrastructure` collection and deployment record.
 2. The primary owner confirms they can sign in to the business recovery mailbox using their own 2FA device.
-3. The developer confirms the same from a separate device/browser.
+3. If the developer has authorized emergency mailbox access, test it separately; otherwise test the owner’s recovery procedure and the developer’s individual provider access when available.
 4. The secondary owner confirms they know where the sealed emergency recovery material is kept, without opening or photographing it.
 5. Confirm that no production account created later will depend solely on the developer's personal email, personal payment card, personal password vault, or personal GitHub namespace.
 
@@ -301,7 +314,7 @@ If `winget` is unavailable, use the installer from [Git for Windows](https://git
 
 ### 7.2 Install Node.js
 
-1. Download the current **LTS** release from [nodejs.org](https://nodejs.org/en/download). As of 2026-08-30, Node.js 24 is LTS; Node.js 20 is already end-of-life.
+1. Download the current **LTS** release from [nodejs.org](https://nodejs.org/en/download). As of 2026-11-29, Node.js 26 is the latest LTS major; Node.js 24 and 22 remain LTS. Use the latest patched Node.js 26 LTS for a fresh setup if the project supports it; retain a supported patched Node.js 24 installation if already working. Node.js 20 is end-of-life. Check [official releases](https://github.com/nodejs/node/releases).
 2. Run the installer with its normal recommended options.
 3. Close and reopen PowerShell.
 4. Confirm both Node and npm:
@@ -336,7 +349,7 @@ npx wrangler --version
 npm run check
 ```
 
-If Wrangler is not listed in the project's development dependencies, add the current Wrangler v4 release with `npm install -D wrangler@latest`, rerun the checks, and commit the `package.json`/lockfile change.
+If Wrangler is not listed in the project's development dependencies, add the current Wrangler v4 release with `npm install -D --save-exact wrangler@4`, rerun the checks, and commit the `package.json`/lockfile change.
 
 Start the local site:
 
@@ -438,6 +451,8 @@ npm ci
 npm run check
 ```
 
+Keep the repository public only while the free GitHub Pages prototype requires it and no confidential implementation or data is present. After moving hosting to Workers, consider making the repository private on GitHub Free; check the impact on Pages first.
+
 Before every commit, inspect `git status`. Never commit `.dev.vars`, `.env`, API keys, database exports, contact attachments, recovery codes, the real `BUSINESS_RECOVERY_EMAIL`, or real guest data.
 
 ## 9. Production implementation checkpoint
@@ -477,7 +492,7 @@ npx wrangler login
 npx wrangler --version
 ```
 
-A browser opens. Sign in with the developer's **individual Cloudflare member account** that was invited to the O Refúgio Cloudflare account in Section 6, then approve Wrangler. Do not use the shared/break-glass business login for routine CLI work. Return to PowerShell and confirm the Wrangler version prints successfully. Do this before creating staging or production resources.
+A browser opens. Sign in with the developer's **individual Cloudflare member account** that was invited to the O Refúgio Cloudflare account in Section 6, then approve Wrangler. Run `npx wrangler whoami` and verify the business account ID; explicitly configure the intended account ID in Wrangler if multiple accounts are available. Return to PowerShell Do not use the shared/break-glass business login for routine CLI work. Return to PowerShell and confirm the Wrangler version prints successfully. Do this before creating staging or production resources.
 
 ### 10.2 Choose data location, then create D1 databases
 
@@ -510,15 +525,16 @@ Edit the generated SQL migration, review it, and test locally before applying it
 Typical sequence:
 
 ```powershell
-npx wrangler d1 migrations apply refugio-staging --local
+npx wrangler d1 migrations apply refugio-staging --local --env staging
 npm run check
-npx wrangler d1 migrations apply refugio-staging --remote
-npx wrangler d1 migrations apply refugio-production --remote
+npx wrangler d1 migrations apply refugio-staging --remote --env staging
 ```
 
-Always apply and test on staging first. Cloudflare's [D1 getting-started guide](https://developers.cloudflare.com/d1/get-started/) and [migration reference](https://developers.cloudflare.com/d1/reference/migrations/) are the command source of truth.
+After staging passes Section 15, back up production if it contains data, then run `npx wrangler d1 migrations apply refugio-production --remote --env production` as an explicit launch operation. Always apply and test on staging first. Cloudflare's [D1 getting-started guide](https://developers.cloudflare.com/d1/get-started/) and [migration reference](https://developers.cloudflare.com/d1/reference/migrations/) are the command source of truth.
 
-### 10.3 Create private R2 buckets
+### 10.3 Create private R2 buckets (only if required)
+
+Use Standard storage. If attachments are not part of the approved launch, defer buckets and disable attachment upload in the UI and API until implemented. Do not collect identity documents merely because storage is available.
 
 If you chose a Western Europe location hint:
 
@@ -567,7 +583,7 @@ For the simplest bootstrap, email one-time PIN can be used as the primary Cloudf
 2. Go to **Settings > Authentication > Login methods**.
 3. Enable **One-time PIN**, or connect the business identity provider if one exists.
 4. Go to **Access controls > Applications**.
-5. Create a **Self-hosted** application. For the least migration work, initially protect the existing admin path and admin API paths on the same site origin, such as `YOUR_DOMAIN/admin.html` and `YOUR_DOMAIN/api/admin/*`. If you instead move the PWA to `gestao.YOUR_DOMAIN`, move its manifest, service worker, icons, and admin API to that origin together and retest service-worker scope.
+5. First enable independent MFA under **Zero Trust > Access controls > Access settings**, choose allowed methods and authentication duration. Then create a **Self-hosted** application. For the least migration work, initially protect the existing admin path and admin API paths on the same site origin, such as `YOUR_DOMAIN/admin.html` and `YOUR_DOMAIN/api/admin/*`. If you instead move the PWA to `gestao.YOUR_DOMAIN`, move its manifest, service worker, icons, and admin API to that origin together and retest service-worker scope.
 6. Create an **Allow** policy containing only the exact approved individual email addresses. Do not use a rule that allows every address or an entire public email domain.
 7. In the application configuration, open **Authentication > MFA**, choose **Custom MFA settings** (or deliberately inherit an organisation-wide MFA requirement), and select the allowed authenticator methods. A policy can override the application setting, so review the final Allow policy too.
 8. Set an appropriate Access session duration and MFA authentication duration.
@@ -575,6 +591,7 @@ For the simplest bootstrap, email one-time PIN can be used as the primary Cloudf
 10. Copy the Access application's **AUD tag** into the private deployment record/configuration.
 11. The Worker must validate the `Cf-Access-Jwt-Assertion` header against Cloudflare's signing keys and the expected AUD, then map the verified identity to an active D1 user before returning admin data. Do not trust the browser cookie by itself.
 12. Test deactivating a user without deploying new code.
+13. Disable unused `workers.dev` and preview URLs in each environment (`workers_dev = false`, `preview_urls = false`, or equivalent JSON configuration). Protect all staging paths and every private production endpoint; test alternate hosts and direct API requests. Ensure JWT signature, issuer, audience and expiry are validated, including on requests that bypass the UI. For cookie-authenticated writes, enforce CSRF/origin protection. See [workers.dev routing](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) and [independent MFA](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/independent-mfa/).
 
 Cloudflare documents [one-time PIN login](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/) and [Access applications](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/). Access is the outer gate; D1 role checks remain mandatory inside the API.
 
@@ -598,13 +615,15 @@ Cloudflare Email Routing is forwarding, not a normal outbound mailbox. Replying 
 
 1. Create the business Resend account/team using `BUSINESS_RECOVERY_EMAIL`, a unique password, and the business recovery details. Do not use Google/GitHub social login for the root business identity; use Resend's email/password sign-up so recovery does not depend on another provider account.
 2. In **Team Settings**, give the team a clear business name and invite the developer's individual Resend account/email as an **Admin**. Resend teams support individual Admin/Member roles; use the developer's individual login for normal work after the invitation is accepted. Keep at least one owner-controlled admin/recovery path.
+2a. Enable MFA on each Resend account and store recovery codes securely. Verify the invitation works on the selected Free plan before depending on the developer’s access; do not pay for a seat without approval.
 3. Record the Resend team name and administrators in the private deployment record.
 4. Add a sending subdomain such as `updates.YOUR_DOMAIN`; isolating transactional sending protects the main domain's reputation.
 5. Resend shows DNS records for SPF and DKIM.
 6. Add those records in Cloudflare DNS exactly as shown.
 7. Wait for Resend to mark the domain verified.
 8. SPF and DKIM are required for Resend verification. Add DMARC separately with a cautious initial policy such as `p=none`, review reports and all legitimate senders, then tighten it only when safe.
-9. Create a production API key and a separate staging key. As of 2026-08-30, Resend Free allows up to three verified domains, so a separate staging sending domain/subdomain is now practical if desired; still keep a strict staging recipient allow-list so tests can never mail real guests accidentally.
+9. Create a production API key and a separate staging key. As of 2026-11-29, Resend Free allows up to three verified domains, so a separate staging sending domain/subdomain is now practical if desired; still keep a strict staging recipient allow-list so tests can never mail real guests accidentally.
+9a. Use sending-only keys scoped to each sending domain. Keep the free quota shared across environments in mind (100 emails/day, 3,000/month subject to the current plan); the free plan currently allows one webhook endpoint. Use a durable D1 outbox with retry/backoff and idempotency, and surface failed/pending email in admin. A booking must remain stored even when email fails. Disable optional tracking unless justified.
 10. Put each key into the matching Worker as a secret:
 
 ```powershell
@@ -633,7 +652,7 @@ npx wrangler secret put TURNSTILE_SECRET_KEY --env production
 ```
 
 6. Include the Turnstile token in booking and contact submissions.
-7. In the Worker, POST the token and secret to Cloudflare Siteverify.
+7. In the Worker, POST the token and secret to Cloudflare Siteverify; validate the success result and expected hostname/action. Apply payload limits before expensive processing.
 8. Reject the form if verification fails, expires, or is reused.
 9. Add request size limits, rate limits, and an idempotency key so retries do not create duplicate requests.
 10. Test both successful submissions and deliberate failures.
@@ -693,7 +712,7 @@ Use a staging hostname such as `staging.YOUR_DOMAIN`, protected by Access. Compl
 - [ ] Admin PWA installs and updates on Android/Chromium and iPhone/iPad.
 - [ ] Mobile and desktop screenshots show no horizontal overflow.
 
-Fix staging failures before touching production data.
+Also test concurrent booking attempts, retry after email quota exhaustion, direct alternate-host access, CSRF, and absence of secrets or private files in deployed static assets. Use the pinned Wrangler version and verify the exact environment bindings before deployment. Fix staging failures before touching production data.
 
 ## 16. Prepare production data
 
@@ -710,7 +729,7 @@ Fix staging failures before touching production data.
 
 ## 17. Connect the production domain
 
-After production passes the staging checklist:
+After staging passes the checklist and production migrations and approved data preparation are complete:
 
 ```powershell
 npm run check
@@ -731,7 +750,7 @@ Cloudflare's [Custom Domains guide](https://developers.cloudflare.com/workers/co
 
 ## 18. Configure automatic deployments
 
-Once manual production deployment is understood and tested, connect GitHub to Cloudflare Workers Builds.
+Automatic deployment is optional. For a small site with infrequent changes, manual deployment is a perfectly reasonable free and simpler default. Once manual production deployment is understood and tested, optionally connect GitHub to Cloudflare Workers Builds. Do not automate a production migration or deploy from an untested branch.
 
 For the beginner setup, automate production first and keep staging deployments manual until that pipeline is understood. Wrangler named environments create separate Worker deployments, so this avoids a preview branch accidentally targeting the wrong Worker.
 
@@ -756,10 +775,12 @@ D1 Time Travel is automatic, but it is not the only backup. As of this review, t
 From a controlled computer, create an encrypted backup location outside the repository. Export production D1 with a dated filename:
 
 ```powershell
-npx wrangler d1 export refugio-production --remote --output "D:\RefugioBackups\refugio-2026-08-30.sql"
+npx wrangler d1 export refugio-production --remote --output "D:\RefugioBackups\refugio-2026-11-29.sql"
 ```
 
 Never put this file in Git, email, or an unencrypted shared folder. It contains personal and business data.
+
+Also back up private R2 objects (if used) using an authenticated S3-compatible tool such as [rclone](https://rclone.org/s3/) with least-privilege credentials, into encrypted offline storage. Test restoring files and matching database references. Export the organization-owned Bitwarden vault as a password-protected encrypted JSON using the supported [export procedure](https://bitwarden.com/help/export-your-data/); keep its export password separately offline and verify recoverability. Avoid plaintext exports and account-restricted exports as the only emergency backup. Keep at least two encrypted backup copies in separate locations and define retention. Monthly is a minimum review cadence; for live reservations aim for daily database backups, or at least after significant changes, with a documented acceptable data-loss window. Do not use real guest data in ordinary staging: restore to an isolated restricted temporary environment, with email disabled, then delete the restored data after the drill.
 
 ### 19.2 Restore drill
 
@@ -800,7 +821,7 @@ The service worker caches only the static admin shell. It must never cache API r
 
 1. Freeze content and code changes except launch fixes.
 2. Run `npm run check`.
-3. Confirm the latest staging test sheet is complete.
+3. Confirm the latest staging test sheet is complete, the exact tested commit is being released, and production migrations are reviewed and applied in the correct order.
 4. Export and secure a pre-launch database backup.
 5. Confirm domain auto-renew, account recovery, and owner access.
 6. Confirm production secrets and bindings point only to production resources.
@@ -868,3 +889,8 @@ Do not improvise around these failures:
 - production contains demo accounts or browser-only authentication.
 
 Pause launch, preserve logs and backups, and fix the underlying boundary. A visually working page is not evidence that the production system is secure or durable.
+
+
+## 24. Current-reference and review notes
+
+The November revision keeps the original service choices because managed free-first infrastructure is simpler than operating servers for this project. Verified references include [Bitwarden organization setup](https://bitwarden.com/help/getting-started-organizations/), [Proton recovery](https://proton.me/support/set-account-recovery-methods), [Node releases](https://github.com/nodejs/node/releases), [D1 CLI](https://developers.cloudflare.com/d1/wrangler-commands/), [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Access MFA](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/independent-mfa/), [Workers routing](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/), [Resend pricing](https://resend.com/pricing), and [Resend team management](https://resend.com/docs/dashboard/settings/team). Other original provider links remain the operational reference for their individual steps. Prices, quotas, eligibility, UI labels and commands should be rechecked before activation; not every provider screen or command has been independently validated live. No repository implementation or deployment has been tested in this review.
