@@ -90,8 +90,12 @@ Local verification passes: Chromium once, five Chromium repetitions, all three
 engines, six existing layout/navigation cases, checker, 27 behavioural tests and
 build. The installed motion guidance was checked; no application motion change
 was needed. The dedicated `fix(test): wait for navigation reveal before measuring`
-commit contains this correction; its hash and remote run result will be recorded
-after push. Remote Linux verification is pending at this entry's creation.
+commit is `c1b00c08a6c60d0278b46428a9ddb5a2025259c2`.
+[Linux CI run 46683377591](https://github.com/AnJoMort0/refugio-site/actions/runs/46683377591)
+completed successfully: all **78 browser tests passed**, including Chromium's
+previously failing case, alongside the checker, build and behavioural tests.
+This subsequent documentation-only closure does not alter the verified test or
+application tree; its commit skips a redundant CI run.
 
 ### Final acceptance closure — 1 December 2026
 
