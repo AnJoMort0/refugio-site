@@ -6,6 +6,56 @@ body {
   overflow-x: clip;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-pine-green);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  position: fixed;
+  inset: 0.5rem auto auto 0.5rem;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  background: var(--color-soft-ivory);
+  color: var(--color-charcoal-earth);
+  transform: translateY(-150%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.page-error {
+  padding-block: 1rem;
+  font-weight: 600;
+}
+
+.map-placeholder {
+  display: grid;
+  gap: 1rem;
+  align-content: center;
+  min-height: 320px;
+  padding: var(--space-4);
+}
+
+html {
+  scroll-padding-block: 6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 img,
 video,
 canvas {
@@ -13,8 +63,11 @@ canvas {
   max-width: 100%;
 }
 
+img { height: auto; }
+
 h1, h2, h3 {
   font-family: var(--font-heading);
+  overflow-wrap: anywhere;
   line-height: 1.1;
   font-weight: 600;
 }

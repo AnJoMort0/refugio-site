@@ -60,9 +60,13 @@ async function checkJsonFiles(jsonFiles) {
   }
 }
 
+function interpolationVariables(value) {
+  return [...new Set([...String(value).matchAll(/\{([A-Za-z_][\w]*)\}/g)].map((match) => match[1]))].sort();
+}
+
 function collectSchema(value, keyPath = '', schema = new Map()) {
   const valueType = Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value;
-  schema.set(keyPath || '<root>', valueType);
+  schema.set(keyPath || '<root>', { type: valueType, variables: valueType === 'string' ? interpolationVariables(value) : [] });
 
   if (Array.isArray(value)) {
     value.forEach((childValue, index) => {
@@ -86,11 +90,13 @@ async function checkLocaleSchemas() {
     const target = JSON.parse(await readFile(path.join(localeDirectory, `${language}.json`), 'utf8'));
     const targetSchema = collectSchema(target);
 
-    for (const [key, expectedType] of sourceSchema) {
+    for (const [key, expected] of sourceSchema) {
       if (!targetSchema.has(key)) {
         reportError(`public/locales/${language}.json is missing Portuguese source key "${key}".`);
-      } else if (targetSchema.get(key) !== expectedType) {
+      } else if (targetSchema.get(key).type !== expected.type) {
         reportError(`public/locales/${language}.json has the wrong value type at "${key}".`);
+      } else if (JSON.stringify(targetSchema.get(key).variables) !== JSON.stringify(expected.variables)) {
+        reportError(`public/locales/${language}.json has different interpolation variables at "${key}" than pt.json.`);
       }
     }
 
@@ -110,7 +116,7 @@ function checkJavaScriptSyntax(javaScriptFiles) {
   for (const file of javaScriptFiles) {
     const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
     if (result.error?.code === 'EPERM') {
-      console.warn('JavaScript syntax subprocesses are unavailable in this environment; skipping nested syntax checks.');
+      reportError('JavaScript syntax checks could not run: child processes are blocked (EPERM). Run npm run check where Node subprocesses are permitted; syntax validation has not passed.');
       return;
     }
     if (result.status !== 0) {
@@ -127,12 +133,12 @@ async function checkHtmlFiles(htmlFiles) {
 
     if (path.basename(file) !== 'admin.html') {
       for (const match of source.matchAll(/<([a-z][\w-]*)\b[^>]*\bdata-i18n\s*=\s*(["'])[^"']+\2[^>]*>([\s\S]*?)<\/\1>/gi)) {
-        const fallbackText = match[3]
-          .replace(/<[^>]+>/g, '')
-          .replace(/&(?:[a-z]+|#\d+|#x[\da-f]+);/gi, ' ')
-          .trim();
-        if (fallbackText) {
-          reportError(`${relative(file)} contains hardcoded fallback text inside a data-i18n element: "${fallbackText}".`);
+        const text = match[3].replace(/<[^>]+>/g, '').trim();
+        if (text) reportError(`${relative(file)} contains text outside the i18n catalogue at a data-i18n element.`);
+      }
+      for (const match of source.matchAll(/<[a-z][^>]*\bdata-i18n-attr='([^']+)'[^>]*>/gi)) {
+        for (const attribute of Object.keys(JSON.parse(match[1]))) {
+          if (new RegExp(`\\b${attribute}="[^"]+"`).test(match[0])) reportError(`${relative(file)} contains a translated ${attribute} fallback outside the i18n catalogue.`);
         }
       }
     }
@@ -244,6 +250,8 @@ function checkTranslatedObject(value, label) {
     for (const language of REQUIRED_MESSAGE_LANGUAGES) {
       if (typeof value[language] !== 'string' || !value[language].trim()) {
         reportError(`public/locales/messages.json is missing ${label}.${language}.`);
+      } else if (typeof value.pt === 'string' && JSON.stringify(interpolationVariables(value[language])) !== JSON.stringify(interpolationVariables(value.pt))) {
+        reportError(`public/locales/messages.json has different interpolation variables at ${label}.${language} than Portuguese.`);
       }
     }
     return;

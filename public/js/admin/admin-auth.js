@@ -103,14 +103,20 @@ export async function login(username, password) {
 export function getStoredSession() {
   try {
     const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-    if (!session?.user || !session?.expiresAt) return null;
-
-    if (new Date(session.expiresAt).getTime() <= Date.now()) {
+    const user = USERS.find((candidate) => candidate.id === session?.user?.id && candidate.username === session?.user?.username);
+    const createdAt = new Date(session?.createdAt).getTime();
+    const expiresAt = new Date(session?.expiresAt).getTime();
+    if (
+      !user || session.user.role !== user.role ||
+      !Number.isFinite(createdAt) || !Number.isFinite(expiresAt) ||
+      createdAt > Date.now() || expiresAt <= Date.now() ||
+      expiresAt <= createdAt || expiresAt - createdAt > SESSION_DURATION_MS
+    ) {
       logout();
       return null;
     }
 
-    return session;
+    return { ...session, user: sanitizeUser(user) };
   } catch (error) {
     logout();
     return null;
@@ -118,5 +124,9 @@ export function getStoredSession() {
 }
 
 export function logout() {
-  localStorage.removeItem(SESSION_KEY);
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    // An unavailable store must never prevent denying the local session.
+  }
 }

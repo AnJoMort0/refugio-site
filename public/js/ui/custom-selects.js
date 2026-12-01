@@ -90,6 +90,8 @@ function openInstance(instance) {
 
 function chooseOption(instance, value) {
   if (instance.select.disabled) return;
+  const option = [...instance.select.options].find((candidate) => candidate.value === value);
+  if (!option || option.disabled || option.dataset.locked === 'true') return;
   instance.select.value = value;
   instance.select.dispatchEvent(new Event('input', { bubbles: true }));
   instance.select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -119,7 +121,7 @@ function optionMarkup(instance, option, index) {
       role="option"
       data-custom-select-value="${String(option.value).replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"
       aria-selected="${String(isSelected)}"
-      ${isDisabled ? 'disabled' : ''}
+      ${isDisabled || isLocked ? 'disabled' : ''}
       ${isLocked ? 'aria-disabled="true"' : ''}
       ${option.title ? `title="${option.title.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"` : ''}
     >${optionLabel(option).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</button>
@@ -134,7 +136,7 @@ function syncInstance(instance) {
 
   value.textContent = selected ? optionLabel(selected) : '';
   button.disabled = select.disabled;
-  button.setAttribute('aria-label', label);
+  button.setAttribute('aria-label', `${label}: ${selected ? optionLabel(selected) : ''}`);
   wrapper.classList.toggle('is-disabled', select.disabled);
   optionsContainer.setAttribute('aria-label', label);
   if (instance.search) {
@@ -272,11 +274,6 @@ function enhanceSelect(select) {
 function enhanceWithin(root) {
   if (root instanceof HTMLSelectElement) enhanceSelect(root);
   root.querySelectorAll?.('select').forEach(enhanceSelect);
-}
-
-export function syncCustomSelect(select) {
-  const instance = instances.get(select);
-  if (instance) syncInstance(instance);
 }
 
 export function initCustomSelects(root = document) {

@@ -1,58 +1,86 @@
 [
   {
     "src": "./assets/images/bunk_bedroom.jpg",
-    "label": "bunk bedroom"
+    "label": "bunk bedroom",
+    "width": 1024,
+    "height": 768
   },
   {
     "src": "./assets/images/dining_room.jpg",
-    "label": "dining room"
+    "label": "dining room",
+    "width": 1024,
+    "height": 768
   },
   {
     "src": "./assets/images/exterior_resting_area.jpg",
-    "label": "exterior resting area"
+    "label": "exterior resting area",
+    "width": 1024,
+    "height": 679
   },
   {
     "src": "./assets/images/hero_exterior_stone_house.jpg",
-    "label": "hero exterior stone house"
+    "label": "hero exterior stone house",
+    "width": 1024,
+    "height": 524
   },
   {
     "src": "./assets/images/hero_pool_mountain_house.jpg",
-    "label": "hero pool mountain house"
+    "label": "hero pool mountain house",
+    "width": 1024,
+    "height": 768
   },
   {
     "src": "./assets/images/kitchen.jpg",
-    "label": "kitchen"
+    "label": "kitchen",
+    "width": 1024,
+    "height": 768
   },
   {
     "src": "./assets/images/living_room.jpg",
-    "label": "living room"
+    "label": "living room",
+    "width": 1024,
+    "height": 768
   },
   {
     "src": "./assets/images/local_mountain_trail.jpg",
-    "label": "local mountain trail"
+    "label": "local mountain trail",
+    "width": 1024,
+    "height": 682
   },
   {
     "src": "./assets/images/master_bedroom.jpg",
-    "label": "master bedroom"
+    "label": "master bedroom",
+    "width": 576,
+    "height": 768
   },
   {
     "src": "./assets/images/night_pool_lighting.jpg",
-    "label": "night pool lighting"
+    "label": "night pool lighting",
+    "width": 1024,
+    "height": 768
   },
   {
     "src": "./assets/images/outdoor_grill.jpg",
-    "label": "outdoor grill"
+    "label": "outdoor grill",
+    "width": 1024,
+    "height": 768
   },
   {
     "src": "./assets/images/pool_chill.jpg",
-    "label": "pool chill"
+    "label": "pool chill",
+    "width": 576,
+    "height": 768
   },
   {
     "src": "./assets/images/pool_mountain_view.jpg",
-    "label": "pool mountain view"
+    "label": "pool mountain view",
+    "width": 1024,
+    "height": 670
   },
   {
     "src": "./assets/images/single_bedroom.jpg",
-    "label": "single bedroom"
+    "label": "single bedroom",
+    "width": 576,
+    "height": 768
   }
 ]

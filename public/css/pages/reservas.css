@@ -14,6 +14,7 @@
 
 .booking-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -31,6 +32,9 @@
 }
 
 .booking-card {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   padding: clamp(1.2rem, 1.1rem + 0.6vw, 1.9rem);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.76);
@@ -68,6 +72,7 @@
 
 .field input,
 .field textarea {
+  min-width: 0;
   width: 100%;
   min-height: 3rem;
   padding: 0.8rem 0.95rem;
@@ -209,7 +214,7 @@
 
 .booking-choice-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 0.9rem;
 }
 
@@ -533,7 +538,7 @@
 }
 
 .dynamic-grid {
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 }
 
 .compact-age-grid {
@@ -636,7 +641,7 @@
 }
 
 .booking-form-actions {
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   align-items: stretch;
 }
 

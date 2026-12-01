@@ -17,22 +17,25 @@
   <link rel="stylesheet" href="./css/components.css" />
   <link rel="stylesheet" href="./css/mobile.css" />
   <link rel="stylesheet" href="./css/pages/reservas.css" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
 </head>
 <body data-page="booking">
   <div data-site-header></div>
 
   <main class="booking-page">
+    <p class="container page-error" data-page-status data-i18n="requestErrors.load" role="alert" hidden></p>
     <section class="section booking-page-intro">
       <div class="container content-column">
         <p class="eyebrow" data-i18n="bookingPage.hero.eyebrow"></p>
-        <h1 data-i18n="bookingPage.hero.title"></h1>
+        <h1 tabindex="-1" id="main-content" data-i18n="bookingPage.hero.title"></h1>
         <p data-i18n="bookingPage.hero.text"></p>
       </div>
     </section>
 
     <section class="section booking-workspace-section">
       <div class="container booking-layout">
-        <form id="booking-form" class="booking-form" action="./reserva-enviada.html" method="get" novalidate>
+        <form id="booking-form" class="booking-form" action="./reserva-enviada.html" method="post" data-prototype-form inert novalidate>
           <article class="booking-card booking-card-primary">
             <div class="booking-card-header">
               <p class="eyebrow" data-i18n="bookingPage.availability.eyebrow"></p>

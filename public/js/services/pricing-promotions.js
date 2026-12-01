@@ -1,6 +1,6 @@
-import { addDays, diffCalendarDays, formatDateKey, monthDayOrdinal, parseDateKey } from '../utils/date.js';
+import { addDays, diffCalendarDays, formatDateKey, getPropertyDateKey, monthDayOrdinal, parseDateKey } from '../utils/date.js';
 
-const ADMIN_STORAGE_KEY = 'refugio-admin-prototype-state-v1';
+import { ADMIN_STORAGE_KEY } from './prototype-storage.js';
 
 function toPrice(value, fallback = 0) {
   const price = Number(value);
@@ -15,7 +15,7 @@ function getBasePrices(pricing = {}) {
 }
 
 export function pricingRuleTouchesDate(rule, dateKey) {
-  if (!dateKey || rule?.active === false) return false;
+  if (!parseDateKey(dateKey) || rule?.active === false) return false;
 
   if (rule?.kind === 'recurring') {
     const date = parseDateKey(dateKey);
@@ -33,7 +33,14 @@ export function pricingRuleTouchesDate(rule, dateKey) {
       : current >= start || current <= end;
   }
 
-  return Boolean(rule?.startDate && rule?.endDate && rule.startDate <= dateKey && rule.endDate >= dateKey);
+  return Boolean(parseDateKey(rule?.startDate) && parseDateKey(rule?.endDate) && rule.startDate <= dateKey && rule.endDate >= dateKey);
+}
+
+export function getGroupDiscount(pricing, guestCount, nights, accommodation) {
+  const rule = [...(pricing?.groupDiscounts || [])]
+    .filter((discount) => discount.active !== false && guestCount >= Number(discount.minGuests || 0))
+    .sort((a, b) => Number(b.minGuests || 0) - Number(a.minGuests || 0))[0];
+  return Math.min(Math.max(0, accommodation), Math.max(0, Number(rule?.amountPerNight || 0)) * Math.max(0, nights));
 }
 
 function getPricingRulesForDate(pricing, dateKey) {
@@ -51,7 +58,7 @@ function pricesFromRule(rule, fallback) {
   };
 }
 
-export function getBaselinePricesForDate(pricing, dateKey = '') {
+function getBaselinePricesForDate(pricing, dateKey = '') {
   const basePrices = getBasePrices(pricing);
   if (!dateKey) return basePrices;
   const { recurringRule } = getPricingRulesForDate(pricing, dateKey);
@@ -97,7 +104,7 @@ function comparisonDiscountPercent(comparison) {
 
 export function findRelevantLimitedTimePromotion(
   pricing,
-  { fromDateKey = formatDateKey(new Date()), lookAheadDays = 84 } = {}
+  { fromDateKey = getPropertyDateKey(), lookAheadDays = 84 } = {}
 ) {
   const fromDate = parseDateKey(fromDateKey);
   if (!fromDate || Number.isNaN(fromDate.getTime())) return null;

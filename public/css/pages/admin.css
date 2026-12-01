@@ -155,7 +155,7 @@
   gap: 0.05rem;
 }
 
-.admin-brand span,
+.admin-brand div > span,
 .admin-user-box span,
 .admin-record span,
 .admin-kpi small,

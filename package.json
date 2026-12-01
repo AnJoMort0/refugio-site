@@ -9,6 +9,15 @@
     "gallery:manifest": "node ./scripts/generate-gallery-manifest.mjs",
     "qa:capture": "node ./scripts/capture-page.mjs",
     "dev": "node ./scripts/generate-gallery-manifest.mjs && node ./scripts/dev-server.mjs",
-    "preview": "node ./scripts/generate-gallery-manifest.mjs && node ./scripts/dev-server.mjs"
+    "preview": "node ./scripts/dev-server.mjs --built",
+    "build": "node ./scripts/build-site.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "qa:audit": "node ./scripts/audit-browser.mjs",
+    "images:optimize": "node ./scripts/optimize-guide-images.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1"
   }
 }

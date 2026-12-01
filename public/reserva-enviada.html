@@ -18,15 +18,18 @@
   <link rel="stylesheet" href="./css/mobile.css" />
   <link rel="stylesheet" href="./css/pages/reservas.css" />
   <link rel="stylesheet" href="./css/pages/reserva-enviada.css" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
 </head>
 <body data-page="booking-sent">
   <div data-site-header></div>
 
   <main class="booking-sent-page">
+    <p class="container page-error" data-page-status data-i18n="requestErrors.load" role="alert" hidden></p>
     <section class="section booking-sent-hero">
       <div class="container content-column">
         <p class="eyebrow" data-i18n="bookingSentPage.hero.eyebrow"></p>
-        <h1 data-i18n="bookingSentPage.hero.title"></h1>
+        <h1 tabindex="-1" id="main-content" data-i18n="bookingSentPage.hero.title"></h1>
         <p data-i18n="bookingSentPage.hero.text"></p>
       </div>
     </section>
@@ -40,12 +43,12 @@
             <p data-i18n="bookingSentPage.summary.text"></p>
           </div>
 
-          <div id="booking-sent-empty" class="field-warning" hidden>
+          <div id="booking-sent-empty" class="field-warning">
             <strong data-i18n="bookingSentPage.summary.emptyTitle"></strong>
             <p data-i18n="bookingSentPage.summary.emptyText"></p>
           </div>
 
-          <div id="booking-sent-content">
+          <div id="booking-sent-content" hidden>
             <dl class="summary-breakdown booking-sent-breakdown">
               <div>
                 <dt data-i18n="bookingSentPage.summary.reservationIdLabel"></dt>

@@ -17,7 +17,9 @@
     "es": "Español"
   },
   "common": {
-    "backHome": "Retour à l’accueil"
+    "backHome": "Retour à l’accueil",
+    "loadMap": "Charger Google Maps",
+    "mapPrivacyNotice": "Le chargement de la carte vous connecte à Google Maps."
   },
   "nav": {
     "toggleLabel": "Ouvrir le menu",
@@ -329,6 +331,22 @@
       "zoomIn": "Agrandir l’image",
       "zoomOut": "Réduire l’image",
       "zoomReset": "Réinitialiser le zoom"
+    },
+    "images": {
+      "bunk_bedroom": "Chambre avec lits superposés",
+      "dining_room": "Salle à manger",
+      "exterior_resting_area": "Espace de repos extérieur",
+      "hero_exterior_stone_house": "Extérieur de la maison en pierre",
+      "hero_pool_mountain_house": "Maison et piscine",
+      "kitchen": "Cuisine",
+      "living_room": "Salon",
+      "local_mountain_trail": "Paysage des environs",
+      "master_bedroom": "Chambre principale",
+      "night_pool_lighting": "Piscine de nuit",
+      "outdoor_grill": "Barbecue extérieur",
+      "pool_chill": "Espace piscine",
+      "pool_mountain_view": "Piscine avec vue sur la montagne",
+      "single_bedroom": "Chambre avec lit simple"
     }
   },
   "bookingPage": {
@@ -830,7 +848,7 @@
             "Grillades et plats à partager",
             "Réservation conseillée le week-end"
           ],
-          "websiteUrl": "https://example.com/PARTNER_ADEGA_RAMADINHA_URL_REPLACE_ME"
+          "websiteUrl": ""
         },
         "corga": {
           "intro": "Une halte consacrée aux produits locaux pour découvrir les saveurs et les producteurs de la région.",
@@ -839,7 +857,7 @@
             "Fromages, charcuteries et vins locaux",
             "Idées à emporter ou à offrir"
           ],
-          "websiteUrl": "https://example.com/PARTNER_CORGA_URL_REPLACE_ME"
+          "websiteUrl": ""
         },
         "cafe-cruzeiro": {
           "intro": "Un café-pâtisserie de proximité pour un petit-déjeuner simple ou une pause dans la journée.",
@@ -848,7 +866,7 @@
             "Options rapides à emporter",
             "Ambiance locale et informelle"
           ],
-          "websiteUrl": "https://example.com/PARTNER_CAFE_CRUZEIRO_URL_REPLACE_ME"
+          "websiteUrl": ""
         },
         "aquapura": {
           "intro": "Une terrasse au bord de l'eau pour terminer la journée avec un verre, un repas léger et une vue dégagée.",
@@ -857,7 +875,7 @@
             "Terrasse agréable en fin de journée",
             "Horaires saisonniers à confirmer"
           ],
-          "websiteUrl": "https://example.com/PARTNER_AQUAPURA_URL_REPLACE_ME"
+          "websiteUrl": ""
         }
       }
     },
@@ -1121,7 +1139,8 @@
     "instagram": "Instagram",
     "creator": "Website by André Fonseca",
     "whatsappLabel": "Contacter O Refúgio sur WhatsApp",
-    "whatsappMessage": "Bonjour ! Je souhaiterais obtenir des informations sur O Refúgio."
+    "whatsappMessage": "Bonjour ! Je souhaiterais obtenir des informations sur O Refúgio.",
+    "complaints": "Livre de réclamations"
   },
   "guestStay": {
     "meta": {
@@ -1132,7 +1151,7 @@
       "eyebrow": "Pendant votre séjour",
       "genericTitle": "Bienvenue à O Refúgio.",
       "genericText": "Tout ce dont vous pourriez avoir besoin pendant votre séjour, au même endroit et pensé d’abord pour le mobile.",
-      "personalisedTitle": "Bonjour, {name} 👋",
+      "personalisedTitle": "Bonjour, {name}",
       "personalisedText": "Nous espérons que vous profitez de votre séjour. Vous trouverez ici rapidement l’essentiel.",
       "stayLabel": "Séjour",
       "checkoutLabel": "Check-out",
@@ -1174,9 +1193,7 @@
     "hosts": {
       "eyebrow": "Nous sommes à proximité",
       "title": "Contacter les hôtes",
-      "text": "Choisissez le contact qui vous convient le mieux selon votre langue. Les appels et WhatsApp seront actifs dès que les numéros seront configurés.",
-      "configured": "Disponible",
-      "placeholder": "À configurer",
+      "text": "Choisissez le contact qui parle votre langue pour nous joindre.",
       "genericGuestName": "client d’O Refúgio",
       "whatsappMessage": "Bonjour ! Je suis {guestName}, je séjourne actuellement à O Refúgio et j’ai besoin d’aide.",
       "roles": {
@@ -1188,8 +1205,7 @@
       "eyebrow": "Connexion rapide",
       "title": "Wi-Fi de la maison",
       "network": "Réseau",
-      "password": "Mot de passe",
-      "toConfigure": "À configurer"
+      "password": "Mot de passe"
     },
     "nearby": {
       "eyebrow": "Essentiels du séjour",
@@ -1218,7 +1234,7 @@
       "requestCta": "Demander par WhatsApp",
       "whatsappMessage": "Bonjour ! Je suis {guestName}, je séjourne à O Refúgio et je souhaiterais demander des vélos.",
       "alreadyBookedTitle": "Vous avez déjà {count} vélo(s) dans votre réservation.",
-      "alreadyBookedText": "Nous affichons la réservation existante au lieu de proposer à nouveau le même extra."
+      "alreadyBookedText": "La location indiquée figure déjà dans les détails de votre réservation."
     },
     "house": {
       "eyebrow": "La maison",
@@ -1352,5 +1368,12 @@
       "nearby": "À proximité",
       "guide": "Guide"
     }
+  },
+  "accessibility": {
+    "skipToContent": "Aller au contenu"
+  },
+  "requestErrors": {
+    "save": "Votre demande n’a pas pu être enregistrée. Veuillez réessayer.",
+    "load": "Cette page n’a pas pu être chargée. Actualisez la page et réessayez."
   }
 }

@@ -1,6 +1,8 @@
 import { getActiveLanguage, getCurrentDictionary, getNestedValue } from '../services/i18n.js';
 import { initScrollReveal } from '../ui/scroll-reveal.js';
 import { SITE_CONFIG } from '../config/site-config.js';
+import { safeHttpsUrl } from '../utils/url.js';
+import { GUIDE_IMAGES } from '../config/guide-images.js';
 
 const FAVOURITES_STORAGE_KEY = 'refugio-guide-favourites-v1';
 const GUIDE_OVERRIDE_STORAGE_KEY = 'refugio-guide-listings-v1';
@@ -454,7 +456,7 @@ function readFavourites() {
 }
 
 function writeFavourites(favourites) {
-  localStorage.setItem(FAVOURITES_STORAGE_KEY, JSON.stringify([...favourites]));
+  try { localStorage.setItem(FAVOURITES_STORAGE_KEY, JSON.stringify([...favourites])); } catch { /* Preferences remain usable for this visit if storage is denied. */ }
 }
 
 function readGuideOverrides() {
@@ -524,12 +526,12 @@ function directionsUrl(definition, origin) {
     const language = encodeURIComponent(getActiveLanguage() || 'pt');
     return `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${encodeURIComponent(definition.mapQuery)}&hl=${language}`;
   }
-  return definition.mapUrl || genericMapUrl(definition.mapQuery);
+  return safeHttpsUrl(definition.mapUrl) || genericMapUrl(definition.mapQuery);
 }
 
 function guideImageUrl(definition) {
   if (definition.image) return definition.image;
-  return `./assets/images/guide/${definition.id}.jpg`;
+  return GUIDE_IMAGES[definition.id] ? `./assets/images/guide/${definition.id}.jpg` : '';
 }
 
 function guideFallbackTheme(definition) {
@@ -669,21 +671,28 @@ export function initGuidePage() {
 
     const directions = directionsUrl(item, locationOrigin);
     const fallbackTheme = guideFallbackTheme(item);
+    const imageUrl = guideImageUrl(item);
+    const variants = !item.image && GUIDE_IMAGES[item.id];
+    const largestImage = variants?.at(-1);
     const imageMarkup = `
-      <div class="guide-card-media guide-card-media--${escapeHtml(fallbackTheme)}" data-guide-card-media>
+      <div class="guide-card-media guide-card-media--${escapeHtml(fallbackTheme)}${imageUrl ? '' : ' is-fallback'}" data-guide-card-media>
         <div class="guide-card-fallback" aria-hidden="true">
           <span class="guide-card-fallback-brand">${escapeHtml(getText('brand.name'))}</span>
           <span class="guide-card-fallback-icon">${guideFallbackIcon(fallbackTheme)}</span>
           <span class="guide-card-fallback-label">${escapeHtml(item.text.category)}</span>
         </div>
+        ${imageUrl ? `<picture>
+        ${variants ? `<source type="image/webp" srcset="${variants.map((image) => `${image.src} ${image.width}w`).join(', ')}" sizes="(max-width: 767px) calc(100vw - 2rem), (max-width: 1100px) 50vw, 420px" />` : ''}
         <img
           class="guide-card-image"
-          src="${escapeHtml(guideImageUrl(item))}"
+          src="${escapeHtml(imageUrl)}"
           alt="${escapeHtml(item.text.name)}"
+          ${largestImage ? `width="${largestImage.width}" height="${largestImage.height}"` : ''}
           loading="lazy"
           decoding="async"
           data-guide-card-image
         />
+        </picture>` : ''}
       </div>
     `;
 
@@ -866,7 +875,8 @@ export function initGuidePage() {
     }).setView(SITE_CONFIG.property.coordinates, 11);
     window.L.tileLayer(SITE_CONFIG.map.tileUrl, {
       maxZoom: SITE_CONFIG.map.maxZoom,
-      attribution: SITE_CONFIG.map.attribution
+      attribution: SITE_CONFIG.map.attribution,
+      referrerPolicy: 'origin'
     }).addTo(guideMap);
     guideMarkerLayer = window.L.featureGroup().addTo(guideMap);
     guideMap.on('focus', () => guideMap.scrollWheelZoom.enable());
@@ -906,9 +916,10 @@ export function initGuidePage() {
     const travelTime = Number.isFinite(item.time)
       ? `<span class="guide-partner-travel">${icon('clock')} ${escapeHtml(`${item.time} min ${getText('guidePage.labels.fromRefugio')}`)}</span>`
       : '';
-    const websiteAction = partnerDetails.websiteUrl
+    const website = safeHttpsUrl(partnerDetails.websiteUrl);
+    const websiteAction = website
       ? `
-          <a href="${escapeHtml(partnerDetails.websiteUrl)}" target="_blank" rel="noopener">
+          <a href="${escapeHtml(website)}" target="_blank" rel="noopener">
             ${icon('external')}<span>${escapeHtml(getText('guidePage.partners.websiteLabel'))}</span>
           </a>
         `
@@ -1048,7 +1059,7 @@ export function initGuidePage() {
         const shouldExpand = button.getAttribute('aria-expanded') !== 'true';
         setPartnerExpanded(article, shouldExpand);
         if (shouldExpand) {
-          window.setTimeout(() => article.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), reducedMotionQuery.matches ? 0 : 460);
+          window.setTimeout(() => article.scrollIntoView({ behavior: reducedMotionQuery.matches ? 'instant' : 'smooth', block: 'nearest' }), reducedMotionQuery.matches ? 0 : 460);
         }
       });
     });
@@ -1149,7 +1160,11 @@ export function initGuidePage() {
     });
 
     if (shouldScroll) {
-      document.querySelector('[data-guide-map]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (mapTitle) {
+        mapTitle.tabIndex = -1;
+        mapTitle.focus({ preventScroll: true });
+      }
+      document.querySelector('[data-guide-map]')?.scrollIntoView({ behavior: reducedMotionQuery.matches ? 'instant' : 'smooth', block: 'start' });
     }
   }
 
@@ -1206,7 +1221,8 @@ export function initGuidePage() {
   }
 
   function applyHashSelection() {
-    const hash = decodeURIComponent(window.location.hash || '');
+    let hash;
+    try { hash = decodeURIComponent(window.location.hash || ''); } catch { return; }
     if (hash.startsWith('#partner-')) {
       const id = hash.slice('#partner-'.length);
       const article = document.getElementById(`partner-${id}`);
@@ -1245,7 +1261,7 @@ export function initGuidePage() {
   openMapButtons.forEach((button) => {
     button.addEventListener('click', () => {
       setView('map');
-      window.setTimeout(() => document.querySelector('#mapa')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+      window.setTimeout(() => document.querySelector('#mapa')?.scrollIntoView({ behavior: reducedMotionQuery.matches ? 'instant' : 'smooth', block: 'start' }), 0);
     });
   });
 

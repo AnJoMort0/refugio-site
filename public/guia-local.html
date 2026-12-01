@@ -19,14 +19,17 @@
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
     crossorigin=""
   />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
 </head>
 <body data-page="guide">
   <div data-site-header></div>
 
   <main>
+    <p class="container page-error" data-page-status data-i18n="requestErrors.load" role="alert" hidden></p>
     <section class="hero guide-hero">
       <div class="hero-media">
-        <img
+        <img height="683" width="1024" loading="lazy"
           src="./assets/images/guide/lomba.jpg"
           alt=""
           data-i18n-attr='{"alt":"guidePage.hero.imageAlt"}'
@@ -35,7 +38,7 @@
       <div class="hero-overlay"></div>
       <div class="container hero-content">
         <p class="eyebrow" data-i18n="guidePage.hero.eyebrow"></p>
-        <h1 data-i18n="guidePage.hero.title"></h1>
+        <h1 tabindex="-1" id="main-content" data-i18n="guidePage.hero.title"></h1>
         <p class="hero-text" data-i18n="guidePage.hero.text"></p>
         <div class="hero-actions">
           <a class="button button-primary" href="#descobrir" data-i18n="guidePage.hero.primaryCta"></a>
@@ -59,10 +62,10 @@
               <circle cx="11" cy="11" r="8"></circle>
               <path d="m21 21-4.3-4.3"></path>
             </svg>
-            <input type="search" data-guide-search data-i18n-attr='{"placeholder":"guidePage.browser.searchPlaceholder","aria-label":"guidePage.browser.searchLabel"}' />
+            <input type="search" data-guide-search data-i18n-attr='{"placeholder":"guidePage.browser.searchPlaceholder","aria-label":"guidePage.browser.searchLabel"}' placeholder="" aria-label="" />
           </label>
 
-          <div class="guide-filter-row" role="group" data-i18n-attr='{"aria-label":"guidePage.browser.filterLabel"}'>
+          <div class="guide-filter-row" role="group" data-i18n-attr='{"aria-label":"guidePage.browser.filterLabel"}' aria-label="">
             <button type="button" class="guide-filter is-active" data-guide-filter="all" aria-pressed="true" data-i18n="guidePage.browser.all"></button>
             <button type="button" class="guide-filter" data-guide-filter="beaches" aria-pressed="false" data-i18n="guidePage.browser.beaches"></button>
             <button type="button" class="guide-filter" data-guide-filter="nature" aria-pressed="false" data-i18n="guidePage.browser.nature"></button>
@@ -141,7 +144,7 @@
                 data-guide-map-canvas
                 role="region"
                 tabindex="0"
-                data-i18n-attr='{"aria-label":"guidePage.map.defaultTitle"}'
+                data-i18n-attr='{"aria-label":"guidePage.map.defaultTitle"}' aria-label=""
               ></div>
             </div>
             <div class="guide-map-actions">

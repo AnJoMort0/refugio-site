@@ -11,6 +11,7 @@ const localeRequests = new Map();
 
 let activeLanguage = DEFAULT_LANGUAGE;
 let activeDictionary = {};
+let languageRequest = 0;
 
 export function getNestedValue(object, path) {
   return path.split('.').reduce((acc, key) => (acc && acc[key] !== undefined ? acc[key] : undefined), object);
@@ -69,7 +70,7 @@ async function loadLocale(language) {
   return localeRequest;
 }
 
-export async function loadResolvedDictionary(language = activeLanguage) {
+async function loadResolvedDictionary(language = activeLanguage) {
   const safeLanguage = normalizeLanguage(language);
   const dictionary = await loadLocale(safeLanguage);
 
@@ -91,9 +92,7 @@ function applyTextTranslations(dictionary) {
     const key = element.dataset.i18n;
     const translatedValue = getNestedValue(dictionary, key);
 
-    if (translatedValue !== undefined) {
-      element.textContent = translatedValue;
-    }
+    element.textContent = translatedValue ?? '';
   });
 }
 
@@ -137,8 +136,16 @@ function updateDocumentLanguage(language, dictionary) {
 }
 
 export async function setLanguage(language) {
+  const request = ++languageRequest;
   const safeLanguage = normalizeLanguage(language);
-  const resolvedDictionary = await loadResolvedDictionary(safeLanguage);
+  let resolvedDictionary;
+  try {
+    resolvedDictionary = await loadResolvedDictionary(safeLanguage);
+  } catch (error) {
+    if (request !== languageRequest) return false;
+    throw error;
+  }
+  if (request !== languageRequest) return false;
 
   activeLanguage = safeLanguage;
   activeDictionary = resolvedDictionary;
@@ -147,7 +154,7 @@ export async function setLanguage(language) {
   applyAttributeTranslations(resolvedDictionary);
   updateDocumentLanguage(safeLanguage, resolvedDictionary);
 
-  localStorage.setItem(STORAGE_KEY, safeLanguage);
+  try { localStorage.setItem(STORAGE_KEY, safeLanguage); } catch { /* Language selection also works without persistent storage. */ }
 
   const menuButton = document.querySelector('#language-menu-button');
   const currentLabel = document.querySelector('.language-menu-current');
@@ -155,7 +162,7 @@ export async function setLanguage(language) {
   const options = document.querySelectorAll('[data-language-option]');
 
   if (menuButton) {
-    menuButton.setAttribute('aria-label', resolvedDictionary.languageSwitcher?.label || '');
+    menuButton.setAttribute('aria-label', `${LANGUAGE_LABELS[safeLanguage]} ${safeLanguage.toUpperCase()} — ${resolvedDictionary.languageSwitcher?.label || ''}`);
   }
 
   if (currentLabel) {
@@ -170,7 +177,7 @@ export async function setLanguage(language) {
     options.forEach((option) => {
       const isActive = option.dataset.languageOption === safeLanguage;
       option.classList.toggle('is-active', isActive);
-      option.setAttribute('aria-selected', String(isActive));
+      option.setAttribute('aria-pressed', String(isActive));
     });
   }
 
@@ -179,10 +186,12 @@ export async function setLanguage(language) {
       detail: { language: safeLanguage, dictionary: resolvedDictionary }
     })
   );
+  return true;
 }
 
 export async function initI18n() {
-  const savedLanguage = localStorage.getItem(STORAGE_KEY);
+  let savedLanguage;
+  try { savedLanguage = localStorage.getItem(STORAGE_KEY); } catch { /* Use browser language when storage is unavailable. */ }
   const browserLanguage = navigator.language?.slice(0, 2).toLowerCase();
   const initialLanguage = [savedLanguage, browserLanguage, DEFAULT_LANGUAGE].find((lang) =>
     SUPPORTED_LANGUAGES.includes(lang)
@@ -191,27 +200,57 @@ export async function initI18n() {
   const languageMenu = document.querySelector('[data-language-menu]');
   const menuButton = document.querySelector('#language-menu-button');
   const options = document.querySelectorAll('[data-language-option]');
+  const languageOptions = document.querySelector('#language-options');
+
+  if (menuButton) menuButton.disabled = true;
+  await setLanguage(initialLanguage);
+  if (menuButton) menuButton.disabled = false;
 
   if (languageMenu && menuButton && options.length) {
+    let languageErrorShown = false;
+    const closeMenu = ({ returnFocus = false } = {}) => {
+      languageMenu.classList.remove('is-open');
+      menuButton.setAttribute('aria-expanded', 'false');
+      languageOptions.hidden = true;
+      if (returnFocus) menuButton.focus();
+    };
     menuButton.addEventListener('click', () => {
       const isOpen = languageMenu.classList.toggle('is-open');
       menuButton.setAttribute('aria-expanded', String(isOpen));
+      languageOptions.hidden = !isOpen;
     });
 
     options.forEach((option) => {
       option.addEventListener('click', async () => {
-        await setLanguage(option.dataset.languageOption);
-        languageMenu.classList.remove('is-open');
-        menuButton.setAttribute('aria-expanded', 'false');
+        try {
+          if (!await setLanguage(option.dataset.languageOption)) return;
+          if (languageErrorShown) {
+            document.querySelector('[data-page-status]')?.setAttribute('hidden', '');
+            languageErrorShown = false;
+          }
+          closeMenu({ returnFocus: true });
+        } catch {
+          const notice = document.querySelector('[data-page-status]');
+          if (notice) {
+            notice.textContent = activeDictionary.requestErrors.load;
+            notice.hidden = false;
+            languageErrorShown = true;
+          }
+        }
       });
     });
 
     document.addEventListener('click', (event) => {
       if (languageMenu.contains(event.target)) return;
-      languageMenu.classList.remove('is-open');
-      menuButton.setAttribute('aria-expanded', 'false');
+      closeMenu();
+    });
+    languageMenu.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || languageOptions.hidden) return;
+      event.preventDefault();
+      closeMenu({ returnFocus: true });
+    });
+    languageMenu.addEventListener('focusout', (event) => {
+      if (!languageMenu.contains(event.relatedTarget)) closeMenu();
     });
   }
-
-  await setLanguage(initialLanguage);
 }
