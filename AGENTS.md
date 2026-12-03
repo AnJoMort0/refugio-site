@@ -87,13 +87,45 @@ npm run qa:audit
 - Public copy comes from i18n. The only copy fallback is the minimal fatal locale-loading error in `js/main.js` when the catalogue itself is unavailable; do not expand fallback usage.
 
 ## Design, dependencies and verification
+
 - Preserve the property photography, wordmark, earth/forest/gold tokens and existing serif/sans typography. Incremental repairs only; no new framework, font, animation library or rebrand without authorization.
 - Follow [docs/design-system.md](docs/design-system.md). Prefer semantic/native controls, visible focus, accessible names matching visible text, keyboard dismissal and reduced motion. Preserve logical focus when replacing controls. Use native dialog behavior rather than rebuilding focus traps.
 - Test meaningful changes in a real browser at 320, 375, 768, 1024 and 1440 pixels, plus 200% text sizing and browser zoom when relevant. Controls/content must remain available as layouts wrap. Inspect screenshots as well as axe, console/network and keyboard behavior; automated scans are not WCAG certification.
-- Use the installed `modern-web-guidance` before HTML/CSS/browser-JS changes; `web-design-engineer` and `web-design-guidelines` for rendered design/accessibility QA. `untangle-codebase` guides structural review; `prune-tests` removes only tests without behavioral value. User authorization overrides redundant skill checkpoints.
+
+### Skill selection and usage
+
+- `modern-web-guidance`: consult before HTML/CSS/browser-JS changes. Prefer modern, interoperable native browser capabilities over unnecessary libraries, polyfills and legacy workarounds.
+- `web-design-engineer`: use for designing and implementing new interfaces, improving existing components and evaluating responsive layouts.
+- `web-design-guidelines`: use for rendered design, usability and accessibility QA, including interaction states, forms, navigation and visual consistency.
+- `hallmark`: use when designing genuinely new pages or substantial new interfaces to prevent generic AI-generated design patterns. Use audit or polish workflows for existing pages unless a redesign is explicitly authorized. Do not apply its predefined themes over the established O Refúgio design system.
+- `unslop`: use for specifically requested visual reviews and incremental polishing of existing interfaces. Begin with a read-only assessment and identify concrete problems before editing. If the interface already meets the established design requirements, leave it unchanged.
+- `untangle-codebase`: use for justified structural improvements, duplicated logic, unnecessary coupling and maintainability problems. Preserve established architectural boundaries and authoritative implementations.
+- `prune-tests`: use only when reviewing redundant or obsolete tests without behavioral value. Preserve regression coverage, security assertions, accessibility checks and business-rule verification.
+
+### Skill boundaries
+
+- Select only the skills relevant to the requested task. Do not invoke every installed skill for every change or run overlapping reviews without a concrete reason.
+- The repository's AGENTS.md, documented architecture, design system, approved business rules and explicit user decisions take precedence over generic skill recommendations. User authorization overrides redundant skill checkpoints.
+- Hallmark and Unslop must preserve the existing visual identity, real property photography, approved content, native HTML/CSS/JS architecture and multilingual structure.
+- Do not introduce new themes, generated imagery, decorative animations, generic components, external design services or paid tools without authorization.
+- Do not change approved copy, booking behavior, pricing, authentication, permissions or accessibility behavior for aesthetic reasons.
+- Treat previously accepted cleanup and audit results as the baseline. Do not reopen completed work unless a regression, new requirement or independently verified defect justifies it.
+- Keep shared skills project-local under `.agents/skills/` and version-controlled where appropriate. Review third-party instructions, executable scripts, dependencies and licensing before installation or updates.
+- Do not automatically reinstall or update working skills. Reuse existing browser and audit tooling where possible.
+- Skills are guidance, not evidence of correctness. Verify their recommendations against the actual repository, rendered interface and applicable tests.
+
+### Dependencies and implementation
+
 - Avoid speculative compatibility layers and tests that mirror implementation details.
 - No unnecessary runtime dependencies or uncontrolled major upgrades. Keep npm lockfile consistent. Use temporary/cached audit tools when practical.
+- Do not introduce React, Tailwind, shadcn or another frontend framework/component system solely to satisfy a skill recommendation.
+- Prefer extending existing components, design tokens and shared utilities over importing or generating competing implementations.
+
+### Verification and completion
+
 - Definition of done: applicable check, unit/integration tests, build and browser tests pass; relevant UI evidence reviewed; known blockers documented accurately. Preserve user changes, update audit notes, and never claim unperformed verification.
+- Match verification scope to the actual changes. Run targeted checks first and broader regression tests when shared behavior is affected. Do not repeat unrelated comprehensive audits.
+- Preserve established performance and accessibility baselines. Do not sacrifice functionality, photography quality, usability or maintainability to improve automated scores.
 - Open launch blockers, owner inputs, measurements and audit dispositions live in [docs/audit/remediation-report.md](docs/audit/remediation-report.md) and [docs/audit/owner-inputs.md](docs/audit/owner-inputs.md).
 
 ## Audit evidence

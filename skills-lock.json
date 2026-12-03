@@ -1,40 +1,54 @@
 {
-  "version": 2,
   "skills": {
+    "hallmark": {
+      "commit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+      "computedHash": "e5d4ee5cf0af2dcc81a23ef49b587fbfd71236ff9f9df9da12d3bf347e26e572",
+      "skillPath": "skills/hallmark/SKILL.md",
+      "source": "Nutlope/hallmark",
+      "sourceType": "github"
+    },
     "modern-web-guidance": {
-      "source": "GoogleChrome/modern-web-guidance",
       "commit": "2b4aa13a72dd47cd135b06ce5abfccd92e19b24f",
-      "sourceType": "github",
+      "computedHash": "1a97aea5d1c5abbf1b7b022ae7a2833a014627f741ba3cbd8cb6249a3ab359db",
       "skillPath": "skills/modern-web-guidance/SKILL.md",
-      "computedHash": "1a97aea5d1c5abbf1b7b022ae7a2833a014627f741ba3cbd8cb6249a3ab359db"
-    },
-    "untangle-codebase": {
-      "source": "caldoai/skills",
-      "commit": "d5b68dace378219890d821adb3685538e2c69b04",
-      "sourceType": "github",
-      "skillPath": "skills/untangle-codebase/SKILL.md",
-      "computedHash": "73791c30d4da2e001bc095732771966338b764e2e7b57bb30a81439cff85aef4"
-    },
-    "web-design-engineer": {
-      "source": "ConardLi/garden-skills",
-      "commit": "f2d7adeaf53dcce3d0eb19cbffe8c04f4c636c2a",
-      "sourceType": "github",
-      "skillPath": "skills/web-design-engineer/SKILL.md",
-      "computedHash": "c8fcbb8fa6b93cb47a1dec38c300489a2eb10b2874dc1a03e0e69163cf8b40d2"
-    },
-    "web-design-guidelines": {
-      "source": "vercel-labs/agent-skills",
-      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
-      "sourceType": "github",
-      "skillPath": "skills/web-design-guidelines/SKILL.md",
-      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71"
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github"
     },
     "prune-tests": {
-      "source": "caldoai/skills",
       "commit": "d5b68dace378219890d821adb3685538e2c69b04",
-      "sourceType": "github",
+      "computedHash": "bb0bf12ff67cdacd2db4ec84ff83b04fe9ca5259a352e5ddd126b55f20908397",
       "skillPath": "skills/prune-tests/SKILL.md",
-      "computedHash": "bb0bf12ff67cdacd2db4ec84ff83b04fe9ca5259a352e5ddd126b55f20908397"
+      "source": "caldoai/skills",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "620163eedb3529d9cd23a3994ed8d287d06f760d",
+      "computedHash": "34b16270083f9892424a0b41dec4d5f25a73709c9cffa7702e57c723000e6df5",
+      "skillPath": "skills/unslop/SKILL.md",
+      "source": "heydamir/unslop",
+      "sourceType": "github"
+    },
+    "untangle-codebase": {
+      "commit": "d5b68dace378219890d821adb3685538e2c69b04",
+      "computedHash": "73791c30d4da2e001bc095732771966338b764e2e7b57bb30a81439cff85aef4",
+      "skillPath": "skills/untangle-codebase/SKILL.md",
+      "source": "caldoai/skills",
+      "sourceType": "github"
+    },
+    "web-design-engineer": {
+      "commit": "f2d7adeaf53dcce3d0eb19cbffe8c04f4c636c2a",
+      "computedHash": "c8fcbb8fa6b93cb47a1dec38c300489a2eb10b2874dc1a03e0e69163cf8b40d2",
+      "skillPath": "skills/web-design-engineer/SKILL.md",
+      "source": "ConardLi/garden-skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
